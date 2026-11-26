@@ -257,7 +257,6 @@ main() {
 
   case "${action}" in
     on)
-      require_root || exit 1
       local mode="block"
       local allow_ssh="true"
       local ssh_port="8022"
@@ -294,6 +293,7 @@ main() {
         shift
       done
 
+      require_root || exit 1
       enable_killswitch "${mode}" "${allow_ssh}" "${ssh_port}"
       ;;
     off | disable | reset)

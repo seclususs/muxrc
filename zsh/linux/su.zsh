@@ -84,7 +84,7 @@ EOF
   fi
 
   local su_bin=""
-  if command -v su > /dev/null 2>&1; then
+  if whence -p su > /dev/null 2>&1; then
     su_bin="su"
   elif [[ -x /system/bin/su ]]; then
     su_bin="/system/bin/su"

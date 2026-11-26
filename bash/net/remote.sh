@@ -710,7 +710,7 @@ start_monitor() {
   touch "${sshd_log}"
 
   (
-    trap 'pkill -P $$ 2> /dev/null || true; exit 0' TERM INT EXIT
+    trap 'pkill -P "${BASHPID}" 2> /dev/null || true; exit 0' TERM INT EXIT
     exec < /dev/null
     exec >> "${state_dir}/monitor.err" 2>&1
 

@@ -4,7 +4,7 @@
 
 apt() {
   case "$1" in
-    install | reinstall | search | show | update | upgrade | remove | autoremove | clean | autoclean | files)
+    install | reinstall | search | show | update | upgrade | remove | clean | autoclean | files)
       command pkg "$@"
       ;;
     list)

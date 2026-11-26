@@ -75,7 +75,7 @@ sync_metadata_dates() {
   start_spinner "syncing metadata dates"
 
   # -api QuickTimeUTC converts local file time to UTC for QuickTime/MP4 container standards
-  exiftool -r -P -overwrite_original_in_place -api QuickTimeUTC -d "%Y:%m:%d %H:%M:%S" -m -q \
+  if exiftool -r -P -overwrite_original_in_place -api QuickTimeUTC -d "%Y:%m:%d %H:%M:%S" -m -q \
     "-AllDates<FileModifyDate" \
     "-TrackCreateDate<FileModifyDate" \
     "-TrackModifyDate<FileModifyDate" \
@@ -83,10 +83,14 @@ sync_metadata_dates() {
     "-MediaModifyDate<FileModifyDate" \
     "-QuickTime:CreationDate<FileModifyDate" \
     "-CreationTime<FileModifyDate" \
-    "${target}" > /dev/null 2>&1 || true
-
-  stop_spinner "success" "metadata dates synced"
-  trap - EXIT
+    "${target}" > /dev/null 2>&1; then
+    stop_spinner "success" "metadata dates synced"
+    trap - EXIT
+  else
+    stop_spinner "error" "metadata date sync failed"
+    trap - EXIT
+    return 1
+  fi
 }
 
 main() {

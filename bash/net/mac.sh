@@ -81,7 +81,7 @@ save_original_mac() {
   if [[ -n "${cur_mac}" && "${cur_mac}" != "02:00:00:00:00:00" && "${cur_mac}" != "00:00:00:00:00:00" ]]; then
     mkdir -p "${state_dir}"
     printf "%s\n" "${cur_mac}" > "${orig_file}"
-    chmod 600 "${orig_file}"
+    chmod 644 "${orig_file}"
   fi
 }
 
@@ -143,7 +143,7 @@ show_status() {
   local state_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/muxrc"
   local orig_file="${state_dir}/mac_orig_${iface}"
   local orig_mac="unknown"
-  [[ -f "${orig_file}" ]] && orig_mac=$(tr -d ' \n' < "${orig_file}")
+  [[ -r "${orig_file}" ]] && orig_mac=$(tr -d ' \n' < "${orig_file}" 2> /dev/null || echo "unknown")
 
   local link_state="UNKNOWN"
   if [[ -f "/sys/class/net/${iface}/operstate" ]]; then
@@ -218,9 +218,13 @@ main() {
       apply_mac "${iface}" "${target_mac}"
       ;;
     set)
-      require_root || exit 1
       local target_mac="${1:-}"
-      if [[ -z "${target_mac}" || "${target_mac}" == "-h" || "${target_mac}" == "--help" ]]; then
+      if [[ "${target_mac}" == "-h" || "${target_mac}" == "--help" ]]; then
+        usage
+        exit 0
+      fi
+      require_root || exit 1
+      if [[ -z "${target_mac}" ]]; then
         log_error "usage: net mac set <mac> [iface]"
         exit 1
       fi

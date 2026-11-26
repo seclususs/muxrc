@@ -65,6 +65,8 @@ strip_metadata() {
       return 1
     fi
 
+    clean_dir_outputs "${target}" "${output_dir}"
+
     trap 'cleanup_spinner' EXIT
     start_spinner "stripping metadata"
     if exiftool -all= -o "${output_dir}/" "${target}" > /dev/null 2>&1; then

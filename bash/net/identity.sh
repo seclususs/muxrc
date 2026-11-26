@@ -277,7 +277,6 @@ main() {
       show_status "${iface}"
       ;;
     rotate)
-      require_root || exit 1
       local custom_host=""
       local keep_mac="false"
       local keep_ipv6="false"
@@ -314,6 +313,7 @@ main() {
         shift
       done
 
+      require_root || exit 1
       local iface
       iface=$(detect_interface "${iface_arg}") || exit 1
       rotate_identity "${iface}" "${custom_host}" "${keep_mac}" "${keep_ipv6}"
@@ -325,24 +325,29 @@ main() {
       reset_identity "${iface}"
       ;;
     ipv6)
-      require_root || exit 1
       local sub="${1:-status}"
       shift || true
-      local iface
-      iface=$(detect_interface "${1:-}") || exit 1
+      if [[ "${sub}" == "-h" || "${sub}" == "--help" ]]; then
+        echo "usage: net identity ipv6 {enable|disable|status} [iface]"
+        exit 0
+      fi
       case "${sub}" in
         enable)
+          require_root || exit 1
+          local iface
+          iface=$(detect_interface "${1:-}") || exit 1
           set_ipv6_state "0" "${iface}"
           ;;
         disable)
+          require_root || exit 1
+          local iface
+          iface=$(detect_interface "${1:-}") || exit 1
           set_ipv6_state "1" "${iface}"
           ;;
         status)
+          local iface
+          iface=$(detect_interface "${1:-}") || exit 1
           log_info "ipv6: $(get_ipv6_status "${iface}")"
-          ;;
-        -h | --help)
-          echo "usage: net identity ipv6 {enable|disable|status} [iface]"
-          exit 0
           ;;
         *)
           log_error "usage: net identity ipv6 <act>"

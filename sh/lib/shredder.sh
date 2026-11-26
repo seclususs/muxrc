@@ -3,11 +3,6 @@
 ##########################
 # Permanent Media Shredder
 ##########################
-case "$-" in
-  *i*) ;;
-  *) set -eu ;;
-esac
-
 if ! command -v start_spinner > /dev/null 2>&1; then
   _shredder_dir="$(cd -P -- "$(dirname -- "$0")" && pwd -P)"
   if [ -f "${_shredder_dir}/../init.sh" ]; then

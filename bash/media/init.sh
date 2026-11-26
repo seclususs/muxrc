@@ -19,4 +19,14 @@ ensure_media_dirs() {
   mkdir -p "${MUXRC_OUT}" "${MUXRC_DECOY_OUT}" "${MUXRC_COMP_OUT}"
 }
 
+clean_dir_outputs() {
+  local src_dir="${1:-}" out_dir="${2:-}" f
+  [[ -d "${src_dir}" && -d "${out_dir}" ]] || return 0
+  [[ "${src_dir}" -ef "${out_dir}" ]] && return 0
+  for f in "${src_dir}"/*; do
+    [[ -f "${f}" ]] && rm -f -- "${out_dir}/${f##*/}"
+  done
+  return 0
+}
+
 unset _media_init_dir _repo_dir

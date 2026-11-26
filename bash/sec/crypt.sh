@@ -25,6 +25,7 @@ validate_target_file() {
 validate_password() {
   local mode="${1:-}"
   if [[ -n "${MUXRC_CRYPT_PASS:-}" ]]; then
+    export MUXRC_CRYPT_PASS
     return 0
   fi
 
@@ -37,6 +38,7 @@ validate_password() {
       return 1
     fi
   fi
+  export MUXRC_CRYPT_PASS
   return 0
 }
 

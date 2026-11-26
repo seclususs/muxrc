@@ -255,16 +255,21 @@ check_tor_connection() {
     return 1
   fi
 
-  local is_tor exit_ip
-  is_tor=$(echo "${response}" | jq -r '.IsTor // empty' 2> /dev/null)
-  exit_ip=$(echo "${response}" | jq -r '.IP // empty' 2> /dev/null)
-
-  if [[ "${is_tor}" == "true" ]]; then
-    stop_spinner "success" "tor verified (${exit_ip})"
+  local is_tor="" exit_ip=""
+  if is_tor=$(printf '%s\n' "${response}" | jq -r 'if type == "object" and has("IsTor") then .IsTor else empty end' 2> /dev/null) \
+    && exit_ip=$(printf '%s\n' "${response}" | jq -r '.IP // empty' 2> /dev/null) \
+    && [[ -n "${is_tor}" ]]; then
+    if [[ "${is_tor}" == "true" ]]; then
+      stop_spinner "success" "tor verified (${exit_ip})"
+    else
+      stop_spinner "warn" "not routed through tor (${exit_ip})"
+    fi
+    trap - EXIT
   else
-    stop_spinner "warn" "not routed through tor (${exit_ip})"
+    stop_spinner "error" "invalid tor check response"
+    trap - EXIT
+    return 1
   fi
-  trap - EXIT
 }
 
 usage() {

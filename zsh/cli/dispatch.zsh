@@ -55,7 +55,8 @@ net() {
       fi
       if [[ "$EUID" -eq 0 ]]; then
         bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
-      elif [[ -x /system/bin/su || -x /system/xbin/su || -n "$(whence -p sudo 2>/dev/null)" ]]; then
+      elif [[ -x /debug_ramdisk/su || -x /system/bin/su || -x /system/xbin/su ]] \
+        && { (( $+functions[sudo] )) || whence -p sudo > /dev/null 2>&1; }; then
         sudo bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
       else
         bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
@@ -64,7 +65,7 @@ net() {
     mac)
       shift
       local action="${1:-show}"
-      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "show" ]]; then
+      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "show" ]] || (( $@[(Ie)-h] || $@[(Ie)--help] )); then
         bash "${MUXRC_DIR}/bash/net/mac.sh" "$@"
       else
         _run_as_root "${MUXRC_DIR}/bash/net/mac.sh" "$@"
@@ -73,7 +74,9 @@ net() {
     identity)
       shift
       local action="${1:-show}"
-      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "show" || "$action" == "status" ]]; then
+      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "show" || "$action" == "status" ]] \
+        || [[ "$action" == "ipv6" && "${2:-status}" == "status" ]] \
+        || (( $@[(Ie)-h] || $@[(Ie)--help] )); then
         bash "${MUXRC_DIR}/bash/net/identity.sh" "$@"
       else
         _run_as_root "${MUXRC_DIR}/bash/net/identity.sh" "$@"
@@ -82,7 +85,7 @@ net() {
     killswitch)
       shift
       local action="${1:-status}"
-      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "status" ]]; then
+      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "status" ]] || (( $@[(Ie)-h] || $@[(Ie)--help] )); then
         bash "${MUXRC_DIR}/bash/net/killswitch.sh" "$@"
       else
         _run_as_root "${MUXRC_DIR}/bash/net/killswitch.sh" "$@"

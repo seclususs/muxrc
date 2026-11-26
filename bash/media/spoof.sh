@@ -119,6 +119,7 @@ execute_spoof() {
       return 1
     fi
 
+    clean_dir_outputs "${target_path}" "${output_dir}"
     output_target="${output_dir}/"
     msg_target="dir $(basename "${target_path}")"
   elif [[ -f "${target_path}" ]]; then

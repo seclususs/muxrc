@@ -67,7 +67,7 @@ hash_potential_duplicates() {
 
   clear_progress
 
-  awk '{hash=$1; count[hash]++} END {for(h in count) if(count[h]>1) print h}' "${tmp_dir}/hashed.txt" > "${tmp_dir}/dup_hashes.txt"
+  awk '{hash=$1; sub(/^\\/, "", hash); count[hash]++} END {for(h in count) if(count[h]>1) print h}' "${tmp_dir}/hashed.txt" > "${tmp_dir}/dup_hashes.txt"
 }
 
 display_duplicates_and_collect_deletions() {
@@ -86,13 +86,14 @@ display_duplicates_and_collect_deletions() {
   : > "${tmp_dir}/to_delete.txt"
   log_warn "duplicates:"
 
-  awk 'NR==FNR { dup[$1]; next } $1 in dup { print }' "${tmp_dir}/dup_hashes.txt" "${tmp_dir}/hashed.txt" \
-    | sort -k1,1 > "${tmp_dir}/dup_files.txt"
+  awk 'NR==FNR { dup[$1]; next } { h=$1; sub(/^\\/, "", h) } h in dup { print h "\t" $0 }' "${tmp_dir}/dup_hashes.txt" "${tmp_dir}/hashed.txt" \
+    | sort -k1,1 | awk '{ sub(/^[^\t]+\t/, ""); print }' > "${tmp_dir}/dup_files.txt"
 
   while IFS= read -r line; do
     if [[ "${line}" == \\* ]]; then
       hash="${line:1:64}"
       file="${line:67}"
+      file="${file//\\\\/\\}"
     else
       hash="${line:0:64}"
       file="${line:66}"

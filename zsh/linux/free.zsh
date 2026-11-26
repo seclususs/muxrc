@@ -3,7 +3,7 @@
 #######################
 
 free() {
-  if command -v free > /dev/null 2>&1; then
+  if whence -p free > /dev/null 2>&1; then
     if [[ $# -eq 0 ]]; then
       command free -h
     else

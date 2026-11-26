@@ -53,7 +53,9 @@ embed_data() {
 
   if [[ "${embed_opt}" == "1" ]]; then
     embed_file=$(mktemp "${opsec_dir}/secret-payload.XXXXXX" 2> /dev/null || mktemp "${TMPDIR:-/tmp}/secret-payload.XXXXXX")
-    trap 'shred_file "${embed_file}" 1; cleanup_spinner' EXIT INT TERM
+    trap 'shred_file "${embed_file}" 1; cleanup_spinner' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     log_prompt "text to hide: "
     read -r secret_text
     chmod 600 "${embed_file}"
@@ -79,6 +81,8 @@ embed_data() {
   fi
 
   trap '[[ "${embed_opt}" == "1" && -f "${embed_file}" ]] && shred_file "${embed_file}" 1; cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "embedding data"
   local embed_success=0
   if steghide embed -ef "${embed_file}" -cf "${cover}" -p "${pass}" > /dev/null 2>&1; then
@@ -87,11 +91,10 @@ embed_data() {
   else
     stop_spinner "error" "steghide failed"
   fi
-  trap - EXIT
+  trap - EXIT INT TERM
 
   if [[ "${embed_opt}" == "1" && -f "${embed_file}" ]]; then
     shred_file "${embed_file}" 1
-    trap - INT TERM
   fi
 
   [[ ${embed_success} -eq 1 ]] || return 1

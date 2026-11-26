@@ -22,7 +22,7 @@ chmod() {
     if [[ "$arg" == --reference=* ]]; then
       targets+=("${arg#--reference=}")
       mode_seen=1
-    elif [[ "$arg" == -* ]]; then
+    elif [[ "$arg" == -[cfvR]* || "$arg" == --* ]]; then
       continue
     elif (( ! mode_seen )); then
       mode_seen=1

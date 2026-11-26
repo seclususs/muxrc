@@ -50,6 +50,15 @@ _ip_format_ifconfig() {
   done
 
   ifconfig 2> /dev/null | awk -v brief="$brief" '
+    function mask_to_prefix(m,    octs, i, v, bits) {
+      if (split(m, octs, ".") != 4) return 24
+      bits = 0
+      for (i = 1; i <= 4; i++) {
+        v = octs[i] + 0
+        while (v >= 128 && v <= 255) { bits++; v = (v - 128) * 2 }
+      }
+      return bits
+    }
     /^[a-zA-Z0-9_.-]+:/ {
       iface = $1
       sub(/:$/, "", iface)
@@ -64,11 +73,7 @@ _ip_format_ifconfig() {
       netmask = $4
       brd = $6
 
-      prefix = 24
-      if (netmask == "255.0.0.0") prefix = 8
-      else if (netmask == "255.255.255.255") prefix = 32
-      else if (netmask == "255.255.0.0") prefix = 16
-
+      prefix = mask_to_prefix(netmask)
       found_inet = 1
       if (brief == 1) {
         printf "%-16s %-10s %s/%d\n", iface, state, ip, prefix
