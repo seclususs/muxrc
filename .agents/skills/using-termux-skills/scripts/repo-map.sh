@@ -176,7 +176,7 @@ else
 fi
 
 conf=""
-for c in .editorconfig .shellcheckrc .gitattributes .gitignore .gitmodules .github Makefile README.md; do
+for c in .editorconfig .shellcheckrc .gitattributes .gitignore; do
   [ -e "${c}" ] && conf="${conf} ${c}"
 done
 echo "conf=${conf# }"

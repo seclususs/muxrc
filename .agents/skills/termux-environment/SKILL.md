@@ -1,14 +1,11 @@
 ---
 name: termux-environment
-description: Provides verified Termux and Android runtime facts, rooted or not. Use when code depends on device paths, storage, permissions, su wrapper, or SSH checks.
+description: Reference for Termux/Android runtime facts ($PREFIX, dash sh, termux-exec, shared storage, su/root) and safe SSH device checks. Use before device-dependent changes.
 ---
 
 # Termux environment
 
-Facts were verified against official Termux, Android, and root-tool sources (list: `references/runtime-facts.md`). For anything not listed here, search the web before relying on it. Device-only behavior cannot be proven from a host (see Device checks over SSH).
-
-## Flow
-Starts when code or configuration depends on how Termux or Android behaves, before the plan fixes its boundary checks, and when a check needs the device. Finished when each device-dependent fact is sourced (this file, `references/runtime-facts.md`, or a primary source) or marked unverified with the exact device command. Hands off to `code-writing` or `termux-customization` as design constraints. A device check that fails goes to `systematic-debugging`; a missing fact is searched on the web before anything is built on it.
+Facts were verified against official Termux, Android, and root-tool sources (list: [runtime-facts.md](./references/runtime-facts.md)). For anything not listed here, search the web before relying on it. Device-only behavior cannot be proven from a host (see Device checks over SSH).
 
 ## Core facts
 - `$PREFIX` = `/data/data/com.termux/files/usr`; `$HOME` = `/data/data/com.termux/files/home` (outside the prefix). `$PREFIX/bin` combines `/bin`, `/sbin`, `/usr/bin`, `/usr/sbin`; `$PREFIX/tmp` combines `/tmp` and `/var/tmp` (erased on each app restart); `$PREFIX/var/run` replaces `/run`; `$PREFIX/etc`, `$PREFIX/var`, `$PREFIX/lib`, `$PREFIX/share` hold the Termux equivalents (Android's `/etc` is a symlink to `/system/etc`, not Termux configuration).
@@ -16,20 +13,17 @@ Starts when code or configuration depends on how Termux or Android behaves, befo
 - `PATH` holds only `$PREFIX/bin` on Android 7 and later; `/system/bin` is not in it. Android binaries need the absolute path, and `LD_LIBRARY_PATH` and `LD_PRELOAD` unset when run from Termux.
 - FHS paths are absent or restricted: do not hard-code `/tmp`, `/usr`, `/etc`, `/bin`, `/home`; use `$TMPDIR`, `$PREFIX`, `$HOME`.
 - Exec: `termux-exec` is loaded through `LD_PRELOAD` and overrides the `exec()` family (not direct `execve` syscalls), so `#!/bin/sh` and `#!/usr/bin/env x` resolve to `$PREFIX/bin`. Without it, `/bin/*` and `/usr/bin/*` shebangs fail with `No such file or directory` or run Android's `/system/bin/*` binary of the same name. A `$PREFIX` shebang needs no help. Do not depend on Android's `/system/bin/sh`.
-- Android 10+ forbids executing app data files for apps with `targetSdkVersion` 29 or higher. The termux-app source sets `targetSdkVersion` 28, so `$PREFIX` binaries run directly; a build with a higher target needs the `termux-exec` linker workaround.
 - `sh` in `$PREFIX/bin` is dash (package `dash`, essential; 0.5.13.5 in termux-packages master, so `set -o pipefail` exists there; the device may differ). Verify on device: `readlink "$PREFIX/bin/sh"`, `dpkg -s dash`.
 - `bash` (package `bash`, essential) is 5.3.20 and `zsh` (optional, `pkg install zsh`) is 5.9.2 in termux-packages master; the device may differ (`bash --version`, `zsh --version`).
 - Architectures: aarch64 (default), arm, i686, x86_64. libc is bionic, not glibc.
-- Packages: `pkg` wraps `apt` (both exist; Termux also has a pacman-based variant, see `TERMUX_APP_PACKAGE_MANAGER`). `pkg install|update|upgrade|search|show`; `termux-change-repo` switches mirrors. Packages are built for the `com.termux` prefix.
+- Packages: `pkg` wraps `apt` (both exist; Termux also has a pacman-based variant, see `TERMUX_APP_PACKAGE_MANAGER`). `pkg install|update|upgrade|search|show`; `termux-change-repo` switches mirrors. Prefer `pkg` over bare `apt` (selects mirrors and refreshes stale package lists). Packages are built for the `com.termux` prefix.
 - Default install: `termux-tools` depends on coreutils, findutils, grep, sed, gawk, diffutils, tar, gzip, bzip2, xz-utils, less, procps, psmisc, util-linux, curl, dialog, dash, termux-core, termux-exec, termux-am. Not on that list (install with `pkg`): git, python, jq, zsh, termux-api, sudo.
-- Installation sources: F-Droid or GitHub releases. The Google Play build is separate; do not mix sources (signing differs).
 - Storage: `termux-setup-storage` creates `~/storage/*` symlinks (`shared`, `documents`, `downloads`, `dcim`, `pictures`, `music`, `movies`, `podcasts`, `external-N`) into shared storage. Shared storage is mounted noexec, cannot hold symlinks, has case-insensitive names, and `chmod` fails there ("Operation not permitted"). Keep scripts, state, and symlink targets in `$HOME` or `$PREFIX`; a symlink in `$HOME` may point into shared storage. Pass a file in shared storage to an interpreter (`sh file`) instead of executing it.
 - Termux:API: `termux-*` API commands need the Termux:API Android app, the `termux-api` package, and Android permissions. Guard each use with `command -v` and provide a fallback. Other `termux-*` commands (`termux-open`, `termux-wake-lock`, `termux-reload-settings`, `termux-setup-storage`, `termux-fix-shebang`) come from `termux-tools`.
 - Settings: `~/.termux/termux.properties`, `colors.properties`, `font.ttf`; apply with `termux-reload-settings` (some need an app restart).
 - Boot and services: Termux:Boot runs scripts in `~/.termux/boot/` at device boot (start the app once from its launcher icon; call `termux-wake-lock` first in a script that must keep the device awake); `termux-services` (depends on `runit`) provides service management.
 - Android 12+ kills phantom processes above a combined limit of 32 across apps, and processes with excessive CPU use; symptom `[Process completed (signal 9) - press Enter]`.
 - Detect Termux: `[ -n "${TERMUX_VERSION:-}" ]` and `$PREFIX`; `termux-info` prints versions and architecture.
-- Terminal width: the default font is 12dp and a glyph is about 0.6 of the font size wide, so a 360dp phone shows about 50 columns, a 411dp phone about 57, and a 360dp phone zoomed to 16dp about 37. The log limit in the core policy rests on this estimate; measure the real width with `tput cols` in the app.
 
 ## Root and non-root
 - Termux itself does not need root. The app runs under its own Android user id (`u0_aNNN`); it can access only files with the same owner and a compatible SELinux context. Root bypasses that sandbox.
@@ -61,9 +55,3 @@ A host run shows syntax and logic, not Termux. When a check needs the device (te
 | Long-running background task | document wake-lock and the killer; do not promise reliability |
 | Behavior only the device shows | ask for SSH access (Device checks over SSH) |
 | Unsure about a fact | search official sources; cite the URL in notes |
-
-## Gotchas
-- A literal `/bin/sh` is Android's shell unless termux-exec intercepts it; scripts must not rely on either.
-- `/sdcard` and `~/storage/*` paths in `chmod`, `ln -s`, `git clone`, or exec fail with "Operation not permitted" or are refused.
-- CRLF in a shebang yields `bad interpreter`.
-- `pkg` selects a mirror and refreshes stale package lists before `install` and `search`, and `pkg upgrade` runs `apt update` then `apt full-upgrade`. Prefer it over bare `apt`.

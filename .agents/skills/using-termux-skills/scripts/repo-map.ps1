@@ -147,7 +147,7 @@ if ($inGit) {
 else { Write-Output 'git=none' }
 
 $conf = @()
-foreach ($c in @('.editorconfig', '.shellcheckrc', '.gitattributes', '.gitignore', '.gitmodules', '.github', 'Makefile', 'README.md')) {
+foreach ($c in @('.editorconfig', '.shellcheckrc', '.gitattributes', '.gitignore')) {
   if (Test-Path -LiteralPath $c) { $conf += $c }
 }
 Write-Output ('conf=' + ($conf -join ' '))

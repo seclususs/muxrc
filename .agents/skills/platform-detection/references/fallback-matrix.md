@@ -1,6 +1,6 @@
 # Fallback matrix
 
-Resolve each need from the `cap.*` keys of the detection output. "Partial" means state reduced coverage in the report.
+Resolve each need from the `cap.*` keys of the detection output. "Partial" means note what was skipped.
 
 | Need | Providers, in order | When none is available | Coverage |
 |---|---|---|---|
@@ -14,11 +14,10 @@ Resolve each need from the `cap.*` keys of the detection output. "Partial" means
 | Search | `rg`, `grep`, PowerShell `Select-String` | | |
 | JSON | `jq`, `python3`, PowerShell `ConvertFrom-Json` | | |
 | Archive | `zip`, `tar`, PowerShell `Compress-Archive` | | keep the directory structure |
-| Termux-like run | `cap.sandbox` (sandbox-run stubs), `cap.termux_container` (docker) | give the user device commands | stub-based only |
+| Termux-like run | `cap.sandbox` (sandbox-run stubs) | give the user device commands | stub-based only |
 | Real device check | SSH command from the user (`termux-environment`, Device checks over SSH) | user runs the commands | leaves no files on the device |
-| POSIX shell on Windows | Git Bash, WSL, MSYS2 | skip sandbox-run and trace-run; use a container or the device | partial |
+| POSIX shell on Windows | Git Bash, WSL, MSYS2 | skip sandbox-run and trace-run; use the device | partial |
 | LF endings | `.gitattributes` plus editor setting; verify with lint `E001` | | |
 
 ## Notes
-- Termux container: the official `termux/termux-docker` project (https://github.com/termux/termux-docker); verify image name and tags in its README. It has no Android runtime, so `termux-*` API commands are absent; `aarch64` or `arm` images on x86 hosts need QEMU and may need privileged mode.
 - Install policy: do not install host packages without asking; prefer a fallback first.
