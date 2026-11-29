@@ -5,5 +5,7 @@
 include "/data/data/com.termux/files/usr/share/nano/*.nanorc"
 set linenumbers
 set autoindent
+set softwrap
+set atblanks
 set tabsize 4
 set mouse
