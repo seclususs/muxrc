@@ -24,4 +24,42 @@ run_as_root() {
   fi
 }
 
+ensure_tor_ready() {
+  local opsec_dir="${XDG_CACHE_HOME:-${HOME}/.cache}/muxrc/run"
+  local pid_file="${opsec_dir}/tor.pid"
+  local tor_script="${MUXRC_DIR}/bash/net/tor.sh"
+  local tpid=""
+
+  if [[ -f "${pid_file}" ]]; then
+    tpid=$(tr -d ' \n' < "${pid_file}" 2> /dev/null || true)
+    if [[ -n "${tpid}" && "${tpid}" =~ ^[0-9]+$ ]] && kill -0 "${tpid}" 2> /dev/null; then
+      return 0
+    fi
+  fi
+
+  if [[ ! -f "${tor_script}" ]]; then
+    log_error "tor script not found"
+    return 1
+  fi
+
+  bash "${tor_script}" start
+}
+
+get_tor_proxychains_conf() {
+  printf '%s\n' "${XDG_CACHE_HOME:-${HOME}/.cache}/muxrc/run/proxychains.conf"
+}
+
+run_via_tor() {
+  require_cmd proxychains4 || return 1
+  ensure_tor_ready || return 1
+
+  local run_pconf=""
+  run_pconf=$(get_tor_proxychains_conf)
+  if [[ -f "${run_pconf}" ]]; then
+    proxychains4 -f "${run_pconf}" -q "$@"
+  else
+    proxychains4 -q "$@"
+  fi
+}
+
 unset _net_init_dir _repo_dir

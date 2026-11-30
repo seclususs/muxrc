@@ -34,8 +34,8 @@ install_packages() {
   local -a pkgs=(
     zsh git wget curl ncurses-utils bc coreutils findutils grep sed gawk jq
     termux-exec termux-api termux-services nano fzf openssh unzip tar p7zip
-    unrar exiftool steghide openssl-tool nmap tor proxychains-ng ffmpeg
-    sudo
+    unrar exiftool steghide openssl-tool nmap tcpdump dnsutils whois tor
+    proxychains-ng ffmpeg sudo
   )
   local -a missing_pkgs=()
   local pkg
@@ -75,6 +75,7 @@ setup_directories() {
   mkdir -p "${HOME}/muxrc-out/stripped"
   mkdir -p "${HOME}/muxrc-out/decoys"
   mkdir -p "${HOME}/muxrc-out/extracted"
+  mkdir -p "${HOME}/muxrc-out/captures"
 
   local preset
   local bname

@@ -17,6 +17,16 @@ _run_as_root() {
   fi
 }
 
+_run_root_if_available() {
+  if [[ "$EUID" -ne 0 ]] \
+    && [[ -x /debug_ramdisk/su || -x /system/bin/su || -x /system/xbin/su ]] \
+    && { (( $+functions[sudo] )) || whence -p sudo > /dev/null 2>&1; }; then
+    sudo bash "$@"
+  else
+    bash "$@"
+  fi
+}
+
 ###############
 # Network Tools
 ###############
@@ -28,6 +38,9 @@ usage: net <command> [args]
 
 commands:
   sweep [cidr]         scan local arp subnet
+  scan [opts] <tgt>    scan ports & services
+  sniff [opts]         capture or read pcap
+  recon [opts] <tgt>   dns, whois, http & tls
   mac [action]         mac address spoofer
   identity [action]    rotate opsec identity
   killswitch [act]     firewall leak killswitch
@@ -53,14 +66,47 @@ net() {
         bash "${MUXRC_DIR}/bash/net/sweep.sh" -h
         return 0
       fi
-      if [[ "$EUID" -eq 0 ]]; then
-        bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
-      elif [[ -x /debug_ramdisk/su || -x /system/bin/su || -x /system/xbin/su ]] \
-        && { (( $+functions[sudo] )) || whence -p sudo > /dev/null 2>&1; }; then
-        sudo bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
+      _run_root_if_available "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
+      ;;
+    scan)
+      shift
+      local scan_user_only=0
+      local arg
+      for arg in "$@"; do
+        case "$arg" in
+          -h | --help | --tor)
+            scan_user_only=1
+            break
+            ;;
+        esac
+      done
+      if ((scan_user_only == 1)); then
+        bash "${MUXRC_DIR}/bash/net/scan.sh" "$@"
       else
-        bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
+        _run_root_if_available "${MUXRC_DIR}/bash/net/scan.sh" "$@"
       fi
+      ;;
+    sniff)
+      shift
+      local sniff_help=0
+      local arg
+      for arg in "$@"; do
+        case "$arg" in
+          -h | --help)
+            sniff_help=1
+            break
+            ;;
+        esac
+      done
+      if ((sniff_help == 1)); then
+        bash "${MUXRC_DIR}/bash/net/sniff.sh" "$@"
+      else
+        _run_as_root "${MUXRC_DIR}/bash/net/sniff.sh" "$@"
+      fi
+      ;;
+    recon)
+      shift
+      bash "${MUXRC_DIR}/bash/net/recon.sh" "$@"
       ;;
     mac)
       shift
