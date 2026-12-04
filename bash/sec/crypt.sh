@@ -90,16 +90,18 @@ encrypt_target_file() {
   fi
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "encrypting ${base_name}"
 
   if openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -in "${target_file}" -out "${out_file}" -pass env:MUXRC_CRYPT_PASS; then
     chmod 600 "${out_file}"
     stop_spinner "success" "encrypted: ${out_file}"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 0
   else
     stop_spinner "error" "encryption failed"
-    trap - EXIT
+    trap - EXIT INT TERM
     rm -f "${out_file}" 2> /dev/null || true
     return 1
   fi
@@ -130,15 +132,17 @@ decrypt_target_file() {
   fi
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "decrypting $(basename "${target_file}")"
 
   if openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -in "${target_file}" -out "${out_file}" -pass env:MUXRC_CRYPT_PASS; then
     stop_spinner "success" "decrypted: ${out_file}"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 0
   else
     stop_spinner "error" "decryption failed"
-    trap - EXIT
+    trap - EXIT INT TERM
     rm -f "${out_file}" 2> /dev/null || true
     return 1
   fi
@@ -176,8 +180,9 @@ main() {
   fi
 
   validate_target_file "${target_file}" || exit 1
-  validate_password "${mode}" || exit 1
   check_dependencies || exit 1
+  require_non_root || exit 1
+  validate_password "${mode}" || exit 1
 
   if [[ "${mode}" == "--encrypt" ]]; then
     ensure_vault_dir "${vault_dir}"

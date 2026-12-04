@@ -68,13 +68,15 @@ strip_metadata() {
     clean_dir_outputs "${target}" "${output_dir}"
 
     trap 'cleanup_spinner' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     start_spinner "stripping metadata"
     if exiftool -all= -o "${output_dir}/" "${target}" > /dev/null 2>&1; then
       stop_spinner "success" "saved to ${output_dir}"
-      trap - EXIT
+      trap - EXIT INT TERM
     else
       stop_spinner "error" "metadata stripping failed"
-      trap - EXIT
+      trap - EXIT INT TERM
       return 1
     fi
   elif [[ -f "${target}" ]]; then
@@ -84,13 +86,15 @@ strip_metadata() {
     [[ -f "${out_file}" ]] && rm -f "${out_file}"
 
     trap 'cleanup_spinner' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     start_spinner "stripping metadata from ${bname}"
     if exiftool -all= -o "${out_file}" "${target}" > /dev/null 2>&1; then
       stop_spinner "success" "saved to ${out_file}"
-      trap - EXIT
+      trap - EXIT INT TERM
     else
       stop_spinner "error" "metadata stripping failed"
-      trap - EXIT
+      trap - EXIT INT TERM
       return 1
     fi
   else
@@ -110,6 +114,7 @@ main() {
 
   validate_target "${target}" || exit 1
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   strip_metadata "${target}" "${output_dir}"
 }

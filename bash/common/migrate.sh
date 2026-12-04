@@ -184,10 +184,6 @@ cleanup_legacy_dirs() {
   [[ -d "${HOME}/.sessions" ]] && rmdir "${HOME}/.sessions" 2> /dev/null || true
   [[ -L "${HOME}/.shortcuts/backup.sh" || -f "${HOME}/.shortcuts/backup.sh" ]] && rm -f "${HOME}/.shortcuts/backup.sh" 2> /dev/null || true
   [[ -d "${HOME}/.shortcuts" ]] && rmdir "${HOME}/.shortcuts" 2> /dev/null || true
-
-  if command -v su > /dev/null 2>&1 && su -c true 2> /dev/null; then
-    su -c "rm -f /data/adb/service.d/muxrc-boot.sh" 2> /dev/null || true
-  fi
 }
 
 main() {
@@ -196,6 +192,8 @@ main() {
     echo "run legacy xdg path migrations for muxrc."
     exit 0
   fi
+
+  require_non_root || exit 1
 
   local state_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/muxrc"
   local state_file="${state_dir}/.migrated"

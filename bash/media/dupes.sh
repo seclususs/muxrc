@@ -150,9 +150,12 @@ main() {
 
   validate_target_dir "${target_dir}" || exit 1
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   tmp_dir=$(mktemp -d)
   trap 'rm -rf "${tmp_dir}"; cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   scan_file_sizes "${target_dir}" "${tmp_dir}"
   if [[ ! -s "${tmp_dir}/dup_sizes.txt" ]]; then
@@ -170,7 +173,7 @@ main() {
   confirm_and_delete "${tmp_dir}/to_delete.txt"
 
   rm -rf "${tmp_dir}"
-  trap - EXIT
+  trap - EXIT INT TERM
 }
 
 main "$@"

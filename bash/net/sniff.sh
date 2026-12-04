@@ -10,28 +10,8 @@ source "$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")/init.sh"
 _SNIFF_WRITE_FILE=""
 
 cleanup() {
-  if [[ -n "${_SNIFF_WRITE_FILE:-}" && "$(id -u)" -eq 0 ]]; then
-    local home_owner=""
-    home_owner=$(stat -c '%u:%g' "${HOME}" 2> /dev/null || true)
-    if [[ -n "${home_owner}" && "${home_owner}" != "0:0" ]]; then
-      local real_out="" out_dir=""
-      real_out=$(realpath "${_SNIFF_WRITE_FILE}" 2> /dev/null || printf '%s\n' "${_SNIFF_WRITE_FILE}")
-      case "${real_out}" in
-        /sdcard | /sdcard/* | /storage/*) ;;
-        *)
-          local real_home=""
-          real_home=$(realpath "${HOME}" 2> /dev/null || printf '%s\n' "${HOME}")
-          [[ -f "${_SNIFF_WRITE_FILE}" ]] && chown "${home_owner}" "${_SNIFF_WRITE_FILE}" 2> /dev/null || true
-          out_dir=$(dirname "${real_out}")
-          if [[ "${out_dir}" == "${real_home}"/* && -d "${out_dir}" ]] && [[ "$(stat -c '%u' "${out_dir}" 2> /dev/null || echo 0)" -eq 0 ]]; then
-            chown "${home_owner}" "${out_dir}" 2> /dev/null || true
-          fi
-          if [[ -d "${HOME}/muxrc-out" ]] && [[ "$(stat -c '%u' "${HOME}/muxrc-out" 2> /dev/null || echo 0)" -eq 0 ]]; then
-            chown "${home_owner}" "${HOME}/muxrc-out" 2> /dev/null || true
-          fi
-          ;;
-      esac
-    fi
+  if [[ -n "${_SNIFF_WRITE_FILE:-}" ]]; then
+    restore_home_owner "${_SNIFF_WRITE_FILE}"
   fi
 }
 

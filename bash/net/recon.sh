@@ -320,6 +320,7 @@ main() {
   fi
 
   check_dependencies "${tor_mode}" "${do_dns}" "${do_http}" || exit 1
+  require_non_root || exit 1
 
   if ((tor_mode == 1)); then
     ensure_tor_ready || exit 1

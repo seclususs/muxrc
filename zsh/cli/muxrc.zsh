@@ -16,6 +16,11 @@ _muxrc_sync() {
     return 0
   fi
 
+  if [[ "$EUID" -eq 0 ]]; then
+    log_error "do not run as root"
+    return 1
+  fi
+
   local muxrc_dir="${MUXRC_DIR}"
   local install_script="${muxrc_dir}/install.sh"
   local plugins_dir="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
@@ -35,6 +40,10 @@ _muxrc_sync() {
 
   local sync_err
   sync_err=$(mktemp "${TMPDIR:-/data/data/com.termux/files/usr/tmp}/sync.err.XXXXXX" 2> /dev/null || mktemp)
+
+  setopt localoptions localtraps
+  trap 'cleanup_spinner; rm -f "$sync_err" 2> /dev/null' EXIT
+  trap 'cleanup_spinner; rm -f "$sync_err" 2> /dev/null; return 130' INT TERM
 
   start_spinner "syncing repository"
   if git -C "$muxrc_dir" fetch -q 2> "$sync_err" && \
@@ -111,6 +120,11 @@ _muxrc_clean() {
     echo "usage: muxrc clean"
     echo "clear active and backup shell history files."
     return 0
+  fi
+
+  if [[ "$EUID" -eq 0 ]]; then
+    log_error "do not run as root"
+    return 1
   fi
 
   local hfile="${HISTFILE:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history}"

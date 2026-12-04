@@ -51,6 +51,8 @@ sync_plugins() {
   local target_dir
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   for plugin_name in "${official_keys[@]}"; do
     idx=$((idx + 1))
@@ -103,7 +105,7 @@ sync_plugins() {
     done
   fi
 
-  trap - EXIT
+  trap - EXIT INT TERM
 }
 
 main() {
@@ -114,6 +116,7 @@ main() {
   fi
 
   check_dependencies || exit 1
+  require_non_root || exit 1
   sync_plugins "$@"
 }
 

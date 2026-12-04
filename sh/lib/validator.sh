@@ -125,6 +125,17 @@ require_root() {
   return 0
 }
 
+##################################
+# Verifies non-root user execution
+##################################
+require_non_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    log_error "do not run as root"
+    return 1
+  fi
+  return 0
+}
+
 #######################
 # ssh session guardrail
 #######################

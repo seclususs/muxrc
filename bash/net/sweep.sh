@@ -25,6 +25,16 @@ validate_cidr() {
     return 1
   fi
 
+  local ip_part="${target_cidr%/*}"
+  local octet=""
+  local IFS='.'
+  for octet in ${ip_part}; do
+    if ((10#${octet} > 255)); then
+      log_error "invalid cidr: ${target_cidr}"
+      return 1
+    fi
+  done
+
   return 0
 }
 
@@ -37,20 +47,28 @@ usage() {
 execute_arp_sweep() {
   local target_cidr="${1}"
 
-  if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
-    log_warn "non-root: mac/vendor omitted"
-  fi
-
   log_info "target: ${target_cidr}"
 
   local scan_out
   scan_out=$(mktemp "${TMPDIR:-/data/data/com.termux/files/usr/tmp}/sweep.XXXXXX" 2> /dev/null || mktemp)
 
   trap 'cleanup_spinner; rm -f "${scan_out}" 2> /dev/null' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  local rc=0
   start_spinner "sweeping subnet"
-  nmap -sn "${target_cidr}" > "${scan_out}" 2>&1
+  nmap -sn -n --noninteractive "${target_cidr}" > "${scan_out}" 2>&1 || rc=$?
+
+  if ((rc != 0)); then
+    stop_spinner "error" "sweep failed"
+    cat "${scan_out}" >&2
+    rm -f "${scan_out}" 2> /dev/null || true
+    trap - EXIT INT TERM
+    return "${rc}"
+  fi
+
   cleanup_spinner
-  trap - EXIT
 
   printf "%-15s | %-17s | %s\n" "ip" "mac" "vendor (host)"
 
@@ -59,7 +77,7 @@ function flush_host() {
     if (ip != "") {
         if (mac == "") {
             mac = "<unknown>"
-            vendor = "(no root / local)"
+            vendor = "(local)"
         }
         if (host != "") {
             printf "%-15s | %-17s | %s (%s)\n", ip, mac, vendor, host
@@ -97,24 +115,44 @@ END {
     flush_host()
 }' "${scan_out}"
 
-  rm -f "${scan_out}" 2> /dev/null
+  rm -f "${scan_out}" 2> /dev/null || true
+  trap - EXIT INT TERM
 
   log_success "sweep complete"
 }
 
 main() {
-  if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-    usage
-    exit 0
+  local arg=""
+  for arg in "$@"; do
+    if [[ "${arg}" == "-h" || "${arg}" == "--help" ]]; then
+      usage
+      exit 0
+    fi
+  done
+
+  if [[ $# -gt 1 ]]; then
+    log_error "unexpected argument: $2"
+    exit 1
+  fi
+
+  if [[ "${1:-}" == -* ]]; then
+    log_error "unknown option: $1 (see -h)"
+    exit 1
   fi
 
   check_dependencies || exit 1
+  require_root || exit 1
 
   local cidr="${1:-}"
 
-  if [[ -z "${cidr}" ]]; then
-    if command -v ip > /dev/null 2>&1; then
-      cidr=$(ip route show 2> /dev/null | grep -v 'default' | grep -vE 'dev (lo|tun|tap|wg)' | awk '$1 ~ /\// {print $1}' | head -n 1 || true)
+  if [[ -z "${cidr}" ]] && command -v ip > /dev/null 2>&1; then
+    local iface=""
+    iface=$(detect_interface 2> /dev/null || true)
+    if [[ -n "${iface}" ]]; then
+      cidr=$(ip -4 route show dev "${iface}" 2> /dev/null | awk '$1 ~ /\// && $1 != "default" {print $1; exit}' || true)
+    fi
+    if [[ -z "${cidr}" ]]; then
+      cidr=$(ip -4 route show 2> /dev/null | grep -v 'default' | grep -vE 'dev (lo|tun|tap|wg|dummy|tailscale)' | awk '$1 ~ /\// {print $1; exit}' || true)
     fi
   fi
 

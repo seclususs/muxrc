@@ -61,18 +61,6 @@ run_ip_cmd() {
     return 0
   fi
 
-  if [[ "${EUID:-$(id -u)}" -ne 0 ]] && command -v su > /dev/null 2>&1 && su -c true 2> /dev/null; then
-    local su_ip="/system/bin/ip"
-    [[ -x "${su_ip}" ]] || su_ip="ip"
-    local safe_args
-    safe_args=$(printf '%q ' "$@")
-    out=$(su -c "${su_ip} ${safe_args}" 2> /dev/null || true)
-    if [[ -n "${out}" ]]; then
-      printf "%s\n" "${out}"
-      return 0
-    fi
-  fi
-
   return 1
 }
 
@@ -104,7 +92,18 @@ get_device_ip() {
   if [[ -z "${ip_addr}" ]] && command -v ifconfig > /dev/null 2>&1; then
     local iface
     iface=$(detect_interface 2> /dev/null || echo "wlan0")
-    ip_addr=$(ifconfig "${iface}" 2> /dev/null | awk '/^[[:space:]]*inet / {sub(/^addr:/, "", $2); print $2; exit}' || true)
+    ip_addr=$(ifconfig 2> /dev/null | awk -v target="${iface}" '
+      /^[a-zA-Z0-9_.-]+[: ]/ { cur = $1; sub(/:$/, "", cur) }
+      /^[[:space:]]*inet / && cur == target { sub(/^addr:/, "", $2); print $2; exit }
+    ' || true)
+  fi
+
+  if [[ -z "${ip_addr}" ]] && command -v termux-wifi-connectioninfo > /dev/null 2>&1 && command -v jq > /dev/null 2>&1; then
+    local tip=""
+    tip=$(termux-wifi-connectioninfo 2> /dev/null | jq -r '.ip // empty' 2> /dev/null || true)
+    if [[ -n "${tip}" && "${tip}" != "null" && "${tip}" != "0.0.0.0" ]]; then
+      ip_addr="${tip}"
+    fi
   fi
 
   if [[ -z "${ip_addr}" ]]; then
@@ -139,12 +138,6 @@ get_active_clients() {
   local ss_out=""
   if [[ -n "${ss_bin}" ]]; then
     ss_out=$("${ss_bin}" -tn state established "( sport = :${port} )" 2> /dev/null || true)
-  fi
-
-  if [[ -z "${ss_out}" && "${my_uid}" -ne 0 ]] && command -v su > /dev/null 2>&1; then
-    local su_ss="ss"
-    [[ -x "${PREFIX:-/data/data/com.termux/files/usr}/bin/ss" ]] && su_ss="${PREFIX:-/data/data/com.termux/files/usr}/bin/ss"
-    ss_out=$(su -c "${su_ss} -tn state established '( sport = :${port} )'" 2> /dev/null || true)
   fi
 
   if [[ -n "${ss_out}" ]]; then
@@ -761,10 +754,12 @@ start_remote() {
 
   if ! compgen -G "${ssh_dir}/ssh_host_*_key" > /dev/null 2>&1; then
     trap 'cleanup_spinner' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     start_spinner "generating ssh host keys"
     ssh-keygen -A > /dev/null 2>&1 || true
     stop_spinner "success" "ssh host keys generated"
-    trap - EXIT
+    trap - EXIT INT TERM
   fi
 
   local sshd_log="${state_dir}/sshd.log"
@@ -855,6 +850,7 @@ main() {
   fi
 
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   case "${cmd}" in
     status)

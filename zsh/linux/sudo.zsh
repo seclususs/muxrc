@@ -104,8 +104,17 @@ sudo() {
     su_bin="/system/xbin/su"
   fi
 
-  local termux_prefix="${PREFIX}"
-  local env_vars="export PATH=\"$termux_prefix/bin:$termux_prefix/sbin:/system/bin:/system/xbin:\$PATH\"; export HOME=\"$HOME\"; export TERM=\"$TERM\"; export LANG=\"$LANG\"; unset LD_LIBRARY_PATH LD_PRELOAD; cd \"$PWD\";"
+  local termux_prefix="${PREFIX:-/data/data/com.termux/files/usr}"
+  local termux_bin="${termux_prefix}/bin"
+  local termux_sbin="${termux_prefix}/sbin"
+  local termux_tmpdir="${TMPDIR:-${termux_prefix}/tmp}"
+  local termux_term="${TERM:-xterm-256color}"
+  local termux_lang="${LANG:-en_US.UTF-8}"
+  local env_vars="export PATH=${(q)termux_bin}:${(q)termux_sbin}:/system/bin:/system/xbin:\$PATH; export PREFIX=${(q)termux_prefix}; export TMPDIR=${(q)termux_tmpdir}; export HOME=${(q)HOME}; export TERM=${(q)termux_term}; export LANG=${(q)termux_lang}; unset LD_LIBRARY_PATH LD_PRELOAD; cd ${(q)PWD};"
+  local -a su_opts=()
+  if [[ -n "$su_bin" && -t 0 && -t 1 ]] && command "$su_bin" --help 2>&1 | grep -q -- '--interactive'; then
+    su_opts+=(-i)
+  fi
 
   if [[ "$1" == "su" || "$1" == "-s" || "$1" == "-i" ]]; then
     if [[ "$EUID" -eq 0 ]]; then
@@ -154,8 +163,9 @@ sudo() {
     local _cmd_payload="${(j: :)${(q)@}}"
     if [[ "$1" =~ ^(pm|cmd|am|svc|settings|content|input|dpm)$ ]]; then
       print -r -- "$env_vars $_cmd_payload" | command "$su_bin"
+      return $?
     else
-      command "$su_bin" -c "$env_vars exec $_cmd_payload"
+      command "$su_bin" "${su_opts[@]}" -c "$env_vars exec $_cmd_payload"
       return $?
     fi
   elif whence -p sudo > /dev/null 2>&1; then

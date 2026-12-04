@@ -145,14 +145,16 @@ execute_spoof() {
   fi
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "injecting decoy into ${msg_target}"
   if exiftool "${args[@]}" -o "${output_target}" "${target_path}" > /dev/null 2>&1; then
     stop_spinner "success" "decoy saved to ${output_target}"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 0
   else
     stop_spinner "error" "decoy injection failed"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 1
   fi
 }
@@ -195,6 +197,7 @@ main() {
   fi
 
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   execute_spoof "${preset_file}" "${target_path}" "${output_dir}"
 }

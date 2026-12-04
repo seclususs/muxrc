@@ -107,9 +107,18 @@ EOF
     shift
   fi
 
-  local termux_prefix="${PREFIX}"
-  local env_vars="export PATH=\"$termux_prefix/bin:$termux_prefix/sbin:/system/bin:/system/xbin:\$PATH\"; export HOME=\"$HOME\"; export TERM=\"$TERM\"; export LANG=\"$LANG\"; unset LD_LIBRARY_PATH LD_PRELOAD; cd \"$PWD\";"
+  local termux_prefix="${PREFIX:-/data/data/com.termux/files/usr}"
+  local termux_bin="${termux_prefix}/bin"
+  local termux_sbin="${termux_prefix}/sbin"
+  local termux_tmpdir="${TMPDIR:-${termux_prefix}/tmp}"
+  local termux_term="${TERM:-xterm-256color}"
+  local termux_lang="${LANG:-en_US.UTF-8}"
+  local env_vars="export PATH=${(q)termux_bin}:${(q)termux_sbin}:/system/bin:/system/xbin:\$PATH; export PREFIX=${(q)termux_prefix}; export TMPDIR=${(q)termux_tmpdir}; export HOME=${(q)HOME}; export TERM=${(q)termux_term}; export LANG=${(q)termux_lang}; unset LD_LIBRARY_PATH LD_PRELOAD; cd ${(q)PWD};"
   local root_shell="${SHELL:-$termux_prefix/bin/zsh}"
+  local -a su_opts=()
+  if [[ -n "$su_bin" && -t 0 && -t 1 ]] && command "$su_bin" --help 2>&1 | grep -q -- '--interactive'; then
+    su_opts+=(-i)
+  fi
 
   if [[ "$1" == "-c" || "$1" == "--command" || "$1" == "--command="* ]]; then
     local cmd_str=""
@@ -127,7 +136,7 @@ EOF
     fi
 
     if [[ -n "$su_bin" ]]; then
-      command "$su_bin" -c "$env_vars $cmd_str"
+      command "$su_bin" "${su_opts[@]}" -c "$env_vars $cmd_str"
       return $?
     else
       command sudo zsh -c "$env_vars $cmd_str"
@@ -149,7 +158,7 @@ EOF
   fi
 
   if [[ -n "$su_bin" ]]; then
-    command "$su_bin" -c "$env_vars exec ${(q)@}"
+    command "$su_bin" "${su_opts[@]}" -c "$env_vars exec ${(q)@}"
     return $?
   else
     command sudo "$@"

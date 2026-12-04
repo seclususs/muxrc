@@ -257,10 +257,14 @@ setup_default_shell() {
 }
 
 main() {
+  require_non_root || exit 1
+
   local dotfiles_dir="${SCRIPT_DIR}"
   local zsh_plugins_dir="${XDG_DATA_HOME:-${HOME}/.local/share}/zsh/plugins"
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   setup_storage
   enable_repos
@@ -281,7 +285,7 @@ main() {
   setup_default_shell
 
   log_success "install complete"
-  trap - EXIT
+  trap - EXIT INT TERM
 }
 
 main "$@"

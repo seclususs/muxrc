@@ -32,9 +32,11 @@ shred_file() {
     shred -u -z -n 3 -- "${target_file}" 2> /dev/null || rm -f "${target_file}" 2> /dev/null || true
   else
     trap 'cleanup_spinner' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     start_spinner "shredding $(basename "${target_file}")"
     shred -u -z -n 3 -- "${target_file}"
     stop_spinner "success" "file destroyed"
-    trap - EXIT
+    trap - EXIT INT TERM
   fi
 }

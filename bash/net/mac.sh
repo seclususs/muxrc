@@ -82,6 +82,7 @@ save_original_mac() {
     mkdir -p "${state_dir}"
     printf "%s\n" "${cur_mac}" > "${orig_file}"
     chmod 644 "${orig_file}"
+    restore_home_owner "${orig_file}"
   fi
 }
 
@@ -101,6 +102,8 @@ apply_mac() {
   save_original_mac "${iface}"
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "changing mac on ${iface}"
 
   set_wifi_framework_state "disabled"
@@ -126,11 +129,11 @@ apply_mac() {
 
   if [[ ${set_ok} -eq 1 && "${verified_mac}" == "${new_mac,,}" ]]; then
     stop_spinner "success" "mac changed: ${verified_mac}"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 0
   else
     stop_spinner "error" "mac rejected by driver"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 1
   fi
 }
@@ -192,14 +195,18 @@ usage() {
 }
 
 main() {
+  local arg=""
+  for arg in "$@"; do
+    if [[ "${arg}" == "-h" || "${arg}" == "--help" ]]; then
+      usage
+      exit 0
+    fi
+  done
+
   local action="${1:-show}"
 
-  if [[ "${action}" == "-h" || "${action}" == "--help" ]]; then
-    usage
-    exit 0
-  fi
-
   check_dependencies || exit 1
+  require_root || exit 1
 
   shift || true
 
@@ -210,7 +217,6 @@ main() {
       show_status "${iface}"
       ;;
     random)
-      require_root || exit 1
       local iface
       iface=$(detect_interface "${1:-}") || exit 1
       local target_mac
@@ -223,7 +229,6 @@ main() {
         usage
         exit 0
       fi
-      require_root || exit 1
       if [[ -z "${target_mac}" ]]; then
         log_error "usage: net mac set <mac> [iface]"
         exit 1
@@ -235,7 +240,6 @@ main() {
       apply_mac "${iface}" "${target_mac}"
       ;;
     reset)
-      require_root || exit 1
       local iface
       iface=$(detect_interface "${1:-}") || exit 1
       reset_mac "${iface}"

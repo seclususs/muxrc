@@ -117,12 +117,14 @@ apply_renames() {
 
   if [[ "${conf}" =~ ^[Yy]$ ]]; then
     trap 'cleanup_spinner' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     start_spinner "renaming files"
     for i in "${!_old_targets[@]}"; do
       mv -n -- "${_old_targets[${i}]}" "${_new_targets[${i}]}"
     done
     stop_spinner "success" "rename complete"
-    trap - EXIT
+    trap - EXIT INT TERM
   else
     log_warn "aborted"
   fi
@@ -148,6 +150,7 @@ main() {
 
   validate_inputs "${dir}" "${prefix}" || exit 1
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   mapfile -d '' file_list < <(find "${dir}" -maxdepth 1 -type f -print0)
   total=${#file_list[@]}

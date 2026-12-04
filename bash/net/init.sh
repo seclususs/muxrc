@@ -11,17 +11,42 @@ export MUXRC_DIR="${MUXRC_DIR:-${_repo_dir}}"
 # shellcheck source=../../sh/init.sh
 source "${MUXRC_DIR}/sh/init.sh"
 
-run_as_root() {
-  if [[ "${EUID}" -eq 0 ]]; then
-    "$@"
-  elif command -v sudo > /dev/null 2>&1; then
-    sudo "$@"
-  elif command -v su > /dev/null 2>&1 && su -c true 2> /dev/null; then
-    su -c "$*"
-  else
-    log_error "root required"
-    return 1
+restore_home_owner() {
+  local target_path="${1:-}"
+  if [[ -z "${target_path}" || "$(id -u)" -ne 0 || -z "${HOME:-}" ]]; then
+    return 0
   fi
+
+  local home_owner=""
+  home_owner=$(stat -c '%u:%g' "${HOME}" 2> /dev/null || true)
+  if [[ -z "${home_owner}" || "${home_owner}" == "0:0" ]]; then
+    return 0
+  fi
+
+  local real_home="" real_target=""
+  real_home=$(realpath "${HOME}" 2> /dev/null || printf '%s\n' "${HOME}")
+  real_target=$(realpath -m "${target_path}" 2> /dev/null || printf '%s\n' "${target_path}")
+
+  case "${real_target}" in
+    /sdcard | /sdcard/* | /storage/*) return 0 ;;
+  esac
+
+  if [[ "${real_target}" != "${real_home}"/* ]]; then
+    return 0
+  fi
+
+  if [[ -e "${target_path}" ]]; then
+    chown "${home_owner}" "${target_path}" 2> /dev/null || true
+  fi
+
+  local cur_dir=""
+  cur_dir=$(dirname "${real_target}")
+  while [[ "${cur_dir}" == "${real_home}"/* && "${cur_dir}" != "${real_home}" ]]; do
+    if [[ -d "${cur_dir}" && "$(stat -c '%u' "${cur_dir}" 2> /dev/null || echo 0)" -eq 0 ]]; then
+      chown "${home_owner}" "${cur_dir}" 2> /dev/null || true
+    fi
+    cur_dir=$(dirname "${cur_dir}")
+  done
 }
 
 ensure_tor_ready() {

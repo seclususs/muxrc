@@ -37,13 +37,28 @@ SPINNER_PID=""
 cleanup_spinner() {
   if [ -n "${SPINNER_PID:-}" ] && kill -0 "${SPINNER_PID}" 2> /dev/null; then
     kill -9 "${SPINNER_PID}" 2> /dev/null || true
+    wait "${SPINNER_PID}" 2> /dev/null || true
   fi
   SPINNER_PID=""
-  printf '\r\033[K' >&2
+  if [ -t 2 ]; then
+    printf '\r\033[K' >&2
+  fi
 }
 
 start_spinner() {
   local msg="${1:-}"
+  if [ -n "${SPINNER_PID:-}" ] && kill -0 "${SPINNER_PID}" 2> /dev/null; then
+    kill -9 "${SPINNER_PID}" 2> /dev/null || true
+    wait "${SPINNER_PID}" 2> /dev/null || true
+  fi
+  SPINNER_PID=""
+
+  if [ ! -t 2 ]; then
+    log_info "${msg}..."
+    return 0
+  fi
+
+  local _spin_parent="$$"
   local monitor_state=0
   case "$-" in
     *m*) monitor_state=1 ;;
@@ -51,14 +66,16 @@ start_spinner() {
   set +m
 
   (
+    trap 'exit 0' INT TERM HUP
     set -- "⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏"
-    while :; do
+    while kill -0 "${_spin_parent}" 2> /dev/null; do
       for frame in "$@"; do
+        kill -0 "${_spin_parent}" 2> /dev/null || exit 0
         printf "\r%b[*]%b %s... %s" "${C_BLUE:-}" "${C_RESET:-}" "${msg}" "${frame}" >&2
         sleep 0.08
       done
     done
-  ) &
+  ) < /dev/null &
   SPINNER_PID=$!
 
   # shellcheck disable=SC3044
@@ -77,13 +94,15 @@ stop_spinner() {
   set +m
 
   if [ -n "${SPINNER_PID:-}" ] && kill -0 "${SPINNER_PID}" 2> /dev/null; then
-    kill "${SPINNER_PID}" > /dev/null 2>&1
+    kill "${SPINNER_PID}" > /dev/null 2>&1 || true
     wait "${SPINNER_PID}" 2> /dev/null || true
   fi
   SPINNER_PID=""
 
   if [ "${monitor_state}" -eq 1 ]; then set -m; fi
-  printf '\r\033[K' >&2
+  if [ -t 2 ]; then
+    printf '\r\033[K' >&2
+  fi
   case "${spin_status}" in
     success) log_success "${msg}" ;;
     error | fail) log_error "${msg}" ;;

@@ -92,6 +92,8 @@ EOF
   tor -f "${torrc}" > "${opsec_dir}/tor.log" 2>&1 &
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "waiting for tor"
 
   for ((i = 0; i < 50; i++)); do
@@ -99,7 +101,7 @@ EOF
       tpid=$(cat "${pid_file}" 2> /dev/null || true)
       if [[ -n "${tpid}" ]] && kill -0 "${tpid}" 2> /dev/null; then
         stop_spinner "success" "tor started (pid: ${tpid})"
-        trap - EXIT
+        trap - EXIT INT TERM
         return 0
       fi
     fi
@@ -107,7 +109,7 @@ EOF
   done
 
   stop_spinner "error" "failed to spawn tor"
-  trap - EXIT
+  trap - EXIT INT TERM
   return 1
 }
 
@@ -126,6 +128,8 @@ terminate_tor_process() {
   fi
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "stopping tor (pid: ${tpid})"
   kill -INT "${tpid}" 2> /dev/null || true
 
@@ -141,7 +145,7 @@ terminate_tor_process() {
   fi
 
   stop_spinner "success" "tor terminated"
-  trap - EXIT
+  trap - EXIT INT TERM
   return 0
 }
 
@@ -152,6 +156,8 @@ shred_tor_state() {
   local pid_file="${4:-}"
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "shredding tor state"
 
   [[ -f "${torrc}" ]] && shred_file "${torrc}" 1
@@ -165,7 +171,7 @@ shred_tor_state() {
   fi
 
   stop_spinner "success" "tor state shredded"
-  trap - EXIT
+  trap - EXIT INT TERM
 }
 
 stop_tor() {
@@ -244,6 +250,8 @@ check_tor_connection() {
   fi
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "checking tor routing"
 
   local response
@@ -251,7 +259,7 @@ check_tor_connection() {
 
   if [[ -z "${response}" ]]; then
     stop_spinner "error" "failed to reach tor check service"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 1
   fi
 
@@ -264,10 +272,10 @@ check_tor_connection() {
     else
       stop_spinner "warn" "not routed through tor (${exit_ip})"
     fi
-    trap - EXIT
+    trap - EXIT INT TERM
   else
     stop_spinner "error" "invalid tor check response"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 1
   fi
 }
@@ -296,6 +304,7 @@ main() {
   local pid_file="${opsec_dir}/tor.pid"
 
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   case "${action}" in
     start)

@@ -17,14 +17,8 @@ _run_as_root() {
   fi
 }
 
-_run_root_if_available() {
-  if [[ "$EUID" -ne 0 ]] \
-    && [[ -x /debug_ramdisk/su || -x /system/bin/su || -x /system/xbin/su ]] \
-    && { (( $+functions[sudo] )) || whence -p sudo > /dev/null 2>&1; }; then
-    sudo bash "$@"
-  else
-    bash "$@"
-  fi
+_has_help_flag() {
+  (( $@[(Ie)-h] || $@[(Ie)--help] ))
 }
 
 ###############
@@ -61,44 +55,19 @@ net() {
       ;;
     sweep)
       shift
-      local cidr="${1:-}"
-      if [[ "$cidr" == "-h" || "$cidr" == "--help" ]]; then
-        bash "${MUXRC_DIR}/bash/net/sweep.sh" -h
-        return 0
+      if _has_help_flag "$@"; then
+        bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
+      else
+        _run_as_root "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
       fi
-      _run_root_if_available "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
       ;;
     scan)
       shift
-      local scan_user_only=0
-      local arg
-      for arg in "$@"; do
-        case "$arg" in
-          -h | --help | --tor)
-            scan_user_only=1
-            break
-            ;;
-        esac
-      done
-      if ((scan_user_only == 1)); then
-        bash "${MUXRC_DIR}/bash/net/scan.sh" "$@"
-      else
-        _run_root_if_available "${MUXRC_DIR}/bash/net/scan.sh" "$@"
-      fi
+      bash "${MUXRC_DIR}/bash/net/scan.sh" "$@"
       ;;
     sniff)
       shift
-      local sniff_help=0
-      local arg
-      for arg in "$@"; do
-        case "$arg" in
-          -h | --help)
-            sniff_help=1
-            break
-            ;;
-        esac
-      done
-      if ((sniff_help == 1)); then
+      if _has_help_flag "$@"; then
         bash "${MUXRC_DIR}/bash/net/sniff.sh" "$@"
       else
         _run_as_root "${MUXRC_DIR}/bash/net/sniff.sh" "$@"
@@ -110,8 +79,7 @@ net() {
       ;;
     mac)
       shift
-      local action="${1:-show}"
-      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "show" ]] || (( $@[(Ie)-h] || $@[(Ie)--help] )); then
+      if _has_help_flag "$@"; then
         bash "${MUXRC_DIR}/bash/net/mac.sh" "$@"
       else
         _run_as_root "${MUXRC_DIR}/bash/net/mac.sh" "$@"
@@ -119,10 +87,7 @@ net() {
       ;;
     identity)
       shift
-      local action="${1:-show}"
-      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "show" || "$action" == "status" ]] \
-        || [[ "$action" == "ipv6" && "${2:-status}" == "status" ]] \
-        || (( $@[(Ie)-h] || $@[(Ie)--help] )); then
+      if _has_help_flag "$@"; then
         bash "${MUXRC_DIR}/bash/net/identity.sh" "$@"
       else
         _run_as_root "${MUXRC_DIR}/bash/net/identity.sh" "$@"
@@ -130,8 +95,7 @@ net() {
       ;;
     killswitch)
       shift
-      local action="${1:-status}"
-      if [[ "$action" == "-h" || "$action" == "--help" || "$action" == "status" ]] || (( $@[(Ie)-h] || $@[(Ie)--help] )); then
+      if _has_help_flag "$@"; then
         bash "${MUXRC_DIR}/bash/net/killswitch.sh" "$@"
       else
         _run_as_root "${MUXRC_DIR}/bash/net/killswitch.sh" "$@"

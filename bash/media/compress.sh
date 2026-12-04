@@ -230,6 +230,7 @@ main() {
   fi
 
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   if [[ -d "${target}" ]]; then
     compress_batch "${target}" "${max_1080p}"

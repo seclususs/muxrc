@@ -140,6 +140,8 @@ main() {
     shift
   done
 
+  require_non_root || return 1
+
   local -a targets=()
   local target
   while IFS= read -r target; do
@@ -175,6 +177,8 @@ main() {
   fi
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "destroying targets"
   for target in "${targets[@]}"; do
     shred_target "${target}" 0
@@ -182,7 +186,7 @@ main() {
 
   wipe_clipboard 0
   stop_spinner "success" "panic complete: vault destroyed"
-  trap - EXIT
+  trap - EXIT INT TERM
 }
 
 main "$@"

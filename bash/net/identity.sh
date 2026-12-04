@@ -68,6 +68,7 @@ save_original_hostname() {
     mkdir -p "${state_dir}"
     printf "%s\n" "${cur_host}" > "${orig_file}"
     chmod 600 "${orig_file}"
+    restore_home_owner "${orig_file}"
   fi
 }
 
@@ -262,12 +263,21 @@ usage() {
 
 main() {
   local action="${1:-show}"
-  if [[ "${action}" == "-h" || "${action}" == "--help" ]]; then
-    usage
+  if [[ "${action}" == "ipv6" && ("${2:-}" == "-h" || "${2:-}" == "--help") ]]; then
+    echo "usage: net identity ipv6 {enable|disable|status} [iface]"
     exit 0
   fi
 
+  local arg=""
+  for arg in "$@"; do
+    if [[ "${arg}" == "-h" || "${arg}" == "--help" ]]; then
+      usage
+      exit 0
+    fi
+  done
+
   check_dependencies || exit 1
+  require_root || exit 1
   shift || true
 
   case "${action}" in
@@ -313,13 +323,11 @@ main() {
         shift
       done
 
-      require_root || exit 1
       local iface
       iface=$(detect_interface "${iface_arg}") || exit 1
       rotate_identity "${iface}" "${custom_host}" "${keep_mac}" "${keep_ipv6}"
       ;;
     reset)
-      require_root || exit 1
       local iface
       iface=$(detect_interface "${1:-}") || exit 1
       reset_identity "${iface}"
@@ -333,13 +341,11 @@ main() {
       fi
       case "${sub}" in
         enable)
-          require_root || exit 1
           local iface
           iface=$(detect_interface "${1:-}") || exit 1
           set_ipv6_state "0" "${iface}"
           ;;
         disable)
-          require_root || exit 1
           local iface
           iface=$(detect_interface "${1:-}") || exit 1
           set_ipv6_state "1" "${iface}"

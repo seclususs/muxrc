@@ -57,6 +57,7 @@ shred_main() {
     return 1
   fi
 
+  require_non_root || return 1
   validate_file_writable "${target_file}" || return 1
 
   if ((force == 1)) || confirm_destruction "${target_file}"; then

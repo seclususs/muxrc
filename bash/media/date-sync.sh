@@ -72,6 +72,8 @@ sync_metadata_dates() {
   setup_timezone
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "syncing metadata dates"
 
   # -api QuickTimeUTC converts local file time to UTC for QuickTime/MP4 container standards
@@ -85,10 +87,10 @@ sync_metadata_dates() {
     "-CreationTime<FileModifyDate" \
     "${target}" > /dev/null 2>&1; then
     stop_spinner "success" "metadata dates synced"
-    trap - EXIT
+    trap - EXIT INT TERM
   else
     stop_spinner "error" "metadata date sync failed"
-    trap - EXIT
+    trap - EXIT INT TERM
     return 1
   fi
 }
@@ -103,6 +105,7 @@ main() {
 
   validate_target "${target}" || exit 1
   check_dependencies || exit 1
+  require_non_root || exit 1
   sync_metadata_dates "${target}"
 }
 

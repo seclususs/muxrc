@@ -73,17 +73,14 @@ execute_scan() {
   local tor_mode="${4}"
   local ports_spec="${5}"
 
-  local -a nmap_args=()
+  local -a nmap_args=("--noninteractive")
   if [[ "${target}" == *:* ]]; then
     nmap_args+=("-6")
   fi
 
   if ((tor_mode == 1)); then
     nmap_args+=("-sT" "-Pn")
-  elif [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
-    nmap_args+=("-sS")
   else
-    log_warn "non-root: using tcp connect"
     nmap_args+=("-sT")
   fi
 
@@ -209,6 +206,7 @@ main() {
 
   validate_target "${target}" || exit 1
   check_dependencies "${tor_mode}" || exit 1
+  require_non_root || exit 1
   execute_scan "${target}" "${full_mode}" "${scripts_mode}" "${tor_mode}" "${ports_spec}"
 }
 

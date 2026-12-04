@@ -41,18 +41,18 @@ is_killswitch_active() {
   if [[ -z "${ipt}" ]]; then
     return 1
   fi
-  "${ipt}" -C OUTPUT -j "${CHAIN_NAME}" 2> /dev/null
+  "${ipt}" -w 5 -C OUTPUT -j "${CHAIN_NAME}" 2> /dev/null
 }
 
 add_state_rule() {
   local ipt="${1}"
   local chain="${2}"
 
-  if "${ipt}" -A "${chain}" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2> /dev/null; then
+  if "${ipt}" -w 5 -A "${chain}" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2> /dev/null; then
     return 0
   fi
 
-  if "${ipt}" -A "${chain}" -m state --state ESTABLISHED,RELATED -j ACCEPT 2> /dev/null; then
+  if "${ipt}" -w 5 -A "${chain}" -m state --state ESTABLISHED,RELATED -j ACCEPT 2> /dev/null; then
     return 0
   fi
 
@@ -90,19 +90,19 @@ disable_killswitch_rules() {
   ip6=$(get_ip6tables_bin)
 
   if [[ -n "${ipt}" ]]; then
-    while "${ipt}" -C OUTPUT -j "${CHAIN_NAME}" 2> /dev/null; do
-      "${ipt}" -D OUTPUT -j "${CHAIN_NAME}" 2> /dev/null || break
+    while "${ipt}" -w 5 -C OUTPUT -j "${CHAIN_NAME}" 2> /dev/null; do
+      "${ipt}" -w 5 -D OUTPUT -j "${CHAIN_NAME}" 2> /dev/null || break
     done
-    "${ipt}" -F "${CHAIN_NAME}" 2> /dev/null || true
-    "${ipt}" -X "${CHAIN_NAME}" 2> /dev/null || true
+    "${ipt}" -w 5 -F "${CHAIN_NAME}" 2> /dev/null || true
+    "${ipt}" -w 5 -X "${CHAIN_NAME}" 2> /dev/null || true
   fi
 
   if [[ -n "${ip6}" ]]; then
-    while "${ip6}" -C OUTPUT -j "${CHAIN_NAME}" 2> /dev/null; do
-      "${ip6}" -D OUTPUT -j "${CHAIN_NAME}" 2> /dev/null || break
+    while "${ip6}" -w 5 -C OUTPUT -j "${CHAIN_NAME}" 2> /dev/null; do
+      "${ip6}" -w 5 -D OUTPUT -j "${CHAIN_NAME}" 2> /dev/null || break
     done
-    "${ip6}" -F "${CHAIN_NAME}" 2> /dev/null || true
-    "${ip6}" -X "${CHAIN_NAME}" 2> /dev/null || true
+    "${ip6}" -w 5 -F "${CHAIN_NAME}" 2> /dev/null || true
+    "${ip6}" -w 5 -X "${CHAIN_NAME}" 2> /dev/null || true
   fi
 
   local state_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/muxrc"
@@ -121,15 +121,15 @@ enable_killswitch() {
 
   disable_killswitch_rules > /dev/null 2>&1 || true
 
-  "${ipt}" -N "${CHAIN_NAME}" 2> /dev/null || true
-  "${ipt}" -F "${CHAIN_NAME}" 2> /dev/null || true
+  "${ipt}" -w 5 -N "${CHAIN_NAME}" 2> /dev/null || true
+  "${ipt}" -w 5 -F "${CHAIN_NAME}" 2> /dev/null || true
 
-  "${ipt}" -A "${CHAIN_NAME}" -o lo -j ACCEPT
+  "${ipt}" -w 5 -A "${CHAIN_NAME}" -o lo -j ACCEPT
   add_state_rule "${ipt}" "${CHAIN_NAME}"
 
   if [[ "${allow_ssh}" == "true" && -n "${ssh_port}" ]]; then
-    "${ipt}" -A "${CHAIN_NAME}" -p tcp --sport "${ssh_port}" -j ACCEPT 2> /dev/null || true
-    "${ipt}" -A "${CHAIN_NAME}" -p tcp --dport "${ssh_port}" -j ACCEPT 2> /dev/null || true
+    "${ipt}" -w 5 -A "${CHAIN_NAME}" -p tcp --sport "${ssh_port}" -j ACCEPT 2> /dev/null || true
+    "${ipt}" -w 5 -A "${CHAIN_NAME}" -p tcp --dport "${ssh_port}" -j ACCEPT 2> /dev/null || true
     log_info "exempted ssh port ${ssh_port}"
   fi
 
@@ -146,41 +146,42 @@ enable_killswitch() {
       if [[ "${tor_uid}" -ge 10000 || "${tor_uid}" == "${SUDO_UID:-}" ]]; then
         log_warn "tor shares termux uid (${tor_uid})"
       fi
-      "${ipt}" -A "${CHAIN_NAME}" -m owner --uid-owner "${tor_uid}" -j ACCEPT
-      "${ipt}" -A "${CHAIN_NAME}" -d 127.0.0.1 -p tcp --dport 9050 -j ACCEPT 2> /dev/null || true
-      "${ipt}" -A "${CHAIN_NAME}" -d 127.0.0.1 -p udp --dport 5353 -j ACCEPT 2> /dev/null || true
-      "${ipt}" -A "${CHAIN_NAME}" -j DROP
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -m owner --uid-owner "${tor_uid}" -j ACCEPT
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -d 127.0.0.1 -p tcp --dport 9050 -j ACCEPT 2> /dev/null || true
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -d 127.0.0.1 -p udp --dport 5353 -j ACCEPT 2> /dev/null || true
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -j DROP
       ;;
     lan)
-      "${ipt}" -A "${CHAIN_NAME}" -d 10.0.0.0/8 -j ACCEPT
-      "${ipt}" -A "${CHAIN_NAME}" -d 172.16.0.0/12 -j ACCEPT
-      "${ipt}" -A "${CHAIN_NAME}" -d 192.168.0.0/16 -j ACCEPT
-      "${ipt}" -A "${CHAIN_NAME}" -d 224.0.0.0/4 -j ACCEPT 2> /dev/null || true
-      "${ipt}" -A "${CHAIN_NAME}" -j DROP
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -d 10.0.0.0/8 -j ACCEPT
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -d 172.16.0.0/12 -j ACCEPT
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -d 192.168.0.0/16 -j ACCEPT
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -d 224.0.0.0/4 -j ACCEPT 2> /dev/null || true
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -j DROP
       ;;
     block | *)
-      "${ipt}" -A "${CHAIN_NAME}" -j DROP
+      "${ipt}" -w 5 -A "${CHAIN_NAME}" -j DROP
       ;;
   esac
 
-  "${ipt}" -I OUTPUT 1 -j "${CHAIN_NAME}"
+  "${ipt}" -w 5 -I OUTPUT 1 -j "${CHAIN_NAME}"
 
   if [[ -n "${ip6}" ]]; then
-    "${ip6}" -N "${CHAIN_NAME}" 2> /dev/null || true
-    "${ip6}" -F "${CHAIN_NAME}" 2> /dev/null || true
-    "${ip6}" -A "${CHAIN_NAME}" -o lo -j ACCEPT
+    "${ip6}" -w 5 -N "${CHAIN_NAME}" 2> /dev/null || true
+    "${ip6}" -w 5 -F "${CHAIN_NAME}" 2> /dev/null || true
+    "${ip6}" -w 5 -A "${CHAIN_NAME}" -o lo -j ACCEPT
     add_state_rule "${ip6}" "${CHAIN_NAME}"
     if [[ "${allow_ssh}" == "true" && -n "${ssh_port}" ]]; then
-      "${ip6}" -A "${CHAIN_NAME}" -p tcp --sport "${ssh_port}" -j ACCEPT 2> /dev/null || true
-      "${ip6}" -A "${CHAIN_NAME}" -p tcp --dport "${ssh_port}" -j ACCEPT 2> /dev/null || true
+      "${ip6}" -w 5 -A "${CHAIN_NAME}" -p tcp --sport "${ssh_port}" -j ACCEPT 2> /dev/null || true
+      "${ip6}" -w 5 -A "${CHAIN_NAME}" -p tcp --dport "${ssh_port}" -j ACCEPT 2> /dev/null || true
     fi
-    "${ip6}" -A "${CHAIN_NAME}" -j DROP
-    "${ip6}" -I OUTPUT 1 -j "${CHAIN_NAME}"
+    "${ip6}" -w 5 -A "${CHAIN_NAME}" -j DROP
+    "${ip6}" -w 5 -I OUTPUT 1 -j "${CHAIN_NAME}"
   fi
 
   local state_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/muxrc"
   mkdir -p "${state_dir}"
   printf "%s\n" "${mode}" > "${state_dir}/killswitch_mode"
+  restore_home_owner "${state_dir}/killswitch_mode"
 
   log_success "killswitch active (mode: ${mode})"
 }
@@ -195,17 +196,13 @@ show_status() {
     mode=$(tr -d ' \n' < "${state_dir}/killswitch_mode" 2> /dev/null || echo "unknown")
   fi
 
-  if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
-    log_warn "non-root status may be inaccurate"
-  fi
-
   if is_killswitch_active; then
     printf "\nkillswitch status: active\n"
     printf "  mode     : %s\n" "${mode}"
     printf "  firewall : iptables (%s)\n\n" "${CHAIN_NAME}"
     printf "packet drop statistics:\n"
     if [[ -n "${ipt}" ]]; then
-      "${ipt}" -L "${CHAIN_NAME}" -v -n 2> /dev/null | awk '
+      "${ipt}" -w 5 -L "${CHAIN_NAME}" -v -n 2> /dev/null | awk '
         NR==1,NR==2 { print "  " $0 }
         /DROP/      { print "  " $0 }
       ' || true
@@ -246,13 +243,18 @@ usage() {
 }
 
 main() {
+  local arg=""
+  for arg in "$@"; do
+    if [[ "${arg}" == "-h" || "${arg}" == "--help" ]]; then
+      usage
+      exit 0
+    fi
+  done
+
   local action="${1:-status}"
-  if [[ "${action}" == "-h" || "${action}" == "--help" ]]; then
-    usage
-    exit 0
-  fi
 
   check_dependencies || exit 1
+  require_root || exit 1
   shift || true
 
   case "${action}" in
@@ -293,11 +295,16 @@ main() {
         shift
       done
 
-      require_root || exit 1
+      if [[ "${allow_ssh}" == "true" ]]; then
+        if [[ ! "${ssh_port}" =~ ^[0-9]+$ ]] || ((10#${ssh_port} < 1 || 10#${ssh_port} > 65535)); then
+          log_error "invalid port (1-65535)"
+          exit 1
+        fi
+      fi
+
       enable_killswitch "${mode}" "${allow_ssh}" "${ssh_port}"
       ;;
     off | disable | reset)
-      require_root || exit 1
       disable_killswitch_rules
       log_success "killswitch disabled"
       ;;
@@ -305,7 +312,6 @@ main() {
       show_status
       ;;
     toggle)
-      require_root || exit 1
       toggle_killswitch
       ;;
     *)

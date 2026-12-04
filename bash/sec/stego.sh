@@ -130,6 +130,8 @@ extract_data() {
   fi
 
   trap 'cleanup_spinner' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   start_spinner "extracting data"
   local extract_success=0
   pushd "${extract_dir}" > /dev/null
@@ -140,7 +142,7 @@ extract_data() {
     stop_spinner "error" "extraction failed"
   fi
   popd > /dev/null
-  trap - EXIT
+  trap - EXIT INT TERM
 
   [[ ${extract_success} -eq 1 ]] || return 1
 }
@@ -157,6 +159,7 @@ main() {
   local opt=""
 
   check_dependencies || exit 1
+  require_non_root || exit 1
 
   mkdir -p "${opsec_dir}"
   mkdir -p "${extract_dir}"
