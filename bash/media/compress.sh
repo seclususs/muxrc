@@ -116,26 +116,21 @@ compress_video() {
   local new_size
   new_size=$(stat -c '%s' "${temp_file}" 2> /dev/null || wc -c < "${temp_file}")
 
-  local orig_fmt
-  orig_fmt=$(format_bytes "${orig_size}")
   local new_fmt
   new_fmt=$(format_bytes "${new_size}")
 
-  if ((orig_size > 0 && new_size >= orig_size)); then
-    rm -f "${temp_file}" 2> /dev/null || true
-    CURRENT_TEMP=""
-    log_warn "size increased: kept original"
-  else
-    mv -f "${temp_file}" "${target_file}"
-    CURRENT_TEMP=""
+  if ! mv -f "${temp_file}" "${target_file}"; then
+    log_error "failed to save output"
+    return 1
+  fi
+  CURRENT_TEMP=""
 
-    if ((orig_size > 0 && new_size < orig_size)); then
-      local saved_pct
-      saved_pct=$(awk -v o="${orig_size}" -v n="${new_size}" 'BEGIN { printf "%.1f", ((o - n) / o) * 100 }')
-      log_success "${new_fmt} (-${saved_pct}%)"
-    else
-      log_success "${new_fmt}"
-    fi
+  if ((orig_size > 0)); then
+    local pct_diff
+    pct_diff=$(awk -v o="${orig_size}" -v n="${new_size}" 'BEGIN { printf "%+.1f", ((n - o) / o) * 100 }')
+    log_success "${new_fmt} (${pct_diff}%)"
+  else
+    log_success "${new_fmt}"
   fi
 }
 
