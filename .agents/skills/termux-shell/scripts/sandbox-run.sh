@@ -26,7 +26,7 @@ Options:
                      sandbox directory; SANDBOX_DIR is always set
   --twice            run twice and report whether the second run changed files
   --timeout S        kill after S seconds (default 60; needs timeout or gtimeout)
-  --keep             keep the sandbox under <project>/.artifacts/sandbox/ (path printed)
+  --keep             keep the sandbox under <project>/.muxrc/sandbox/ (path printed)
   -h, --help         show this help
 
 Report (stderr, prefix "sandbox:"): exit status, recorded stub calls, files
@@ -128,13 +128,13 @@ fi
 script=$1
 shift
 
-# Output directory convention: <project root>/.artifacts/<subfolder>/ (self-ignoring in git)
+# Output directory convention: <project root>/.muxrc/<subfolder>/ (self-ignoring in git)
 # shellcheck disable=SC2317,SC2329
 artifacts_dir() {
   root=$(git rev-parse --show-toplevel 2> /dev/null) || root=$(pwd)
-  mkdir -p "${root}/.artifacts/$1" 2> /dev/null || return 1
-  [ -e "${root}/.artifacts/.gitignore" ] || printf '*\n' > "${root}/.artifacts/.gitignore"
-  printf '%s\n' "${root}/.artifacts/$1"
+  mkdir -p "${root}/.muxrc/$1" 2> /dev/null || return 1
+  [ -e "${root}/.muxrc/.gitignore" ] || printf '*\n' > "${root}/.muxrc/.gitignore"
+  printf '%s\n' "${root}/.muxrc/$1"
 }
 
 # shellcheck disable=SC2317,SC2329
@@ -194,7 +194,7 @@ case ${dialect} in
     ;;
 esac
 if [ -z "${shell_name}" ]; then
-  echo "sandbox-run: no ${dialect} shell on this host; use the Termux container or a device (see platform-detection)" >&2
+  echo "sandbox-run: no ${dialect} shell on this host; use a Termux container or device" >&2
   exit 3
 fi
 

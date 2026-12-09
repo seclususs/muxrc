@@ -1,57 +1,46 @@
 ---
 name: termux-environment
-description: Reference for Termux/Android runtime facts ($PREFIX, dash sh, termux-exec, shared storage, su/root) and safe SSH device checks. Use before device-dependent changes.
+description: "Termux and Android runtime facts ($PREFIX, dash sh, termux-exec, shared storage, su/root, Termux:API). Use when writing or verifying Termux/Android scripts."
 ---
 
 # Termux environment
 
-Facts were verified against official Termux, Android, and root-tool sources (list: [runtime-facts.md](./references/runtime-facts.md)). For anything not listed here, search the web before relying on it. Device-only behavior cannot be proven from a host (see Device checks over SSH).
+Termux and Android runtime constraints ([facts.md](references/facts.md)). Verify live device state (`termux-info`, `dpkg -s`, `pkg show`) before relying on version-specific behavior.
 
-## Core facts
-- `$PREFIX` = `/data/data/com.termux/files/usr`; `$HOME` = `/data/data/com.termux/files/home` (outside the prefix). `$PREFIX/bin` combines `/bin`, `/sbin`, `/usr/bin`, `/usr/sbin`; `$PREFIX/tmp` combines `/tmp` and `/var/tmp` (erased on each app restart); `$PREFIX/var/run` replaces `/run`; `$PREFIX/etc`, `$PREFIX/var`, `$PREFIX/lib`, `$PREFIX/share` hold the Termux equivalents (Android's `/etc` is a symlink to `/system/etc`, not Termux configuration).
-- The app exports `HOME`, `PREFIX`, `TMPDIR`, `TERMUX_VERSION`. The wiki adds `TERMUX__PREFIX`, `TERMUX__HOME`, `TERMUX__ROOTFS` and deprecates `PREFIX` from app v0.119.0, which exists only as beta (latest stable: v0.118.3), so `$PREFIX` stays the portable choice.
-- `PATH` holds only `$PREFIX/bin` on Android 7 and later; `/system/bin` is not in it. Android binaries need the absolute path, and `LD_LIBRARY_PATH` and `LD_PRELOAD` unset when run from Termux.
-- FHS paths are absent or restricted: do not hard-code `/tmp`, `/usr`, `/etc`, `/bin`, `/home`; use `$TMPDIR`, `$PREFIX`, `$HOME`.
-- Exec: `termux-exec` is loaded through `LD_PRELOAD` and overrides the `exec()` family (not direct `execve` syscalls), so `#!/bin/sh` and `#!/usr/bin/env x` resolve to `$PREFIX/bin`. Without it, `/bin/*` and `/usr/bin/*` shebangs fail with `No such file or directory` or run Android's `/system/bin/*` binary of the same name. A `$PREFIX` shebang needs no help. Do not depend on Android's `/system/bin/sh`.
-- `sh` in `$PREFIX/bin` is dash (package `dash`, essential; 0.5.13.5 in termux-packages master, so `set -o pipefail` exists there; the device may differ). Verify on device: `readlink "$PREFIX/bin/sh"`, `dpkg -s dash`.
-- `bash` (package `bash`, essential) is 5.3.20 and `zsh` (optional, `pkg install zsh`) is 5.9.2 in termux-packages master; the device may differ (`bash --version`, `zsh --version`).
-- Architectures: aarch64 (default), arm, i686, x86_64. libc is bionic, not glibc.
-- Packages: `pkg` wraps `apt` (both exist; Termux also has a pacman-based variant, see `TERMUX_APP_PACKAGE_MANAGER`). `pkg install|update|upgrade|search|show`; `termux-change-repo` switches mirrors. Prefer `pkg` over bare `apt` (selects mirrors and refreshes stale package lists). Packages are built for the `com.termux` prefix.
-- Default install: `termux-tools` depends on coreutils, findutils, grep, sed, gawk, diffutils, tar, gzip, bzip2, xz-utils, less, procps, psmisc, util-linux, curl, dialog, dash, termux-core, termux-exec, termux-am. Not on that list (install with `pkg`): git, python, jq, zsh, termux-api, sudo.
-- Storage: `termux-setup-storage` creates `~/storage/*` symlinks (`shared`, `documents`, `downloads`, `dcim`, `pictures`, `music`, `movies`, `podcasts`, `external-N`) into shared storage. Shared storage is mounted noexec, cannot hold symlinks, has case-insensitive names, and `chmod` fails there ("Operation not permitted"). Keep scripts, state, and symlink targets in `$HOME` or `$PREFIX`; a symlink in `$HOME` may point into shared storage. Pass a file in shared storage to an interpreter (`sh file`) instead of executing it.
-- Termux:API: `termux-*` API commands need the Termux:API Android app, the `termux-api` package, and Android permissions. Guard each use with `command -v` and provide a fallback. Other `termux-*` commands (`termux-open`, `termux-wake-lock`, `termux-reload-settings`, `termux-setup-storage`, `termux-fix-shebang`) come from `termux-tools`.
-- Settings: `~/.termux/termux.properties`, `colors.properties`, `font.ttf`; apply with `termux-reload-settings` (some need an app restart).
-- Boot and services: Termux:Boot runs scripts in `~/.termux/boot/` at device boot (start the app once from its launcher icon; call `termux-wake-lock` first in a script that must keep the device awake); `termux-services` (depends on `runit`) provides service management.
-- Android 12+ kills phantom processes above a combined limit of 32 across apps, and processes with excessive CPU use; symptom `[Process completed (signal 9) - press Enter]`.
-- Detect Termux: `[ -n "${TERMUX_VERSION:-}" ]` and `$PREFIX`; `termux-info` prints versions and architecture.
+## Layout and environment
+
+- **Prefix and FHS:** `$PREFIX` is `/data/data/com.termux/files/usr` and `$HOME` is `/data/data/com.termux/files/home`. `$PREFIX/bin` merges `/bin`, `/sbin`, `/usr/bin` and `/usr/sbin`. `$PREFIX/tmp` merges `/tmp` and `/var/tmp` (cleared on app restart) and `$PREFIX/var/run` replaces `/run`. Avoid hard-coded `/tmp`, `/usr`, `/etc`, `/bin` and `/home` (Android's `/etc` points to `/system/etc`).
+- **Environment variables:** Termux exports `HOME`, `PREFIX`, `TMPDIR` and `TERMUX_VERSION`. App `v0.119.0+` also introduces `TERMUX__*` variables and deprecates `PREFIX`, so keep `$PREFIX` when supporting older releases.
+- **PATH and Android binaries:** `PATH` contains only `$PREFIX/bin` on Android 7+, excluding `/system/bin`. Call Android binaries by absolute path with `LD_LIBRARY_PATH` and `LD_PRELOAD` unset.
+- **termux-exec:** Loaded via `LD_PRELOAD` to intercept `exec()` (not direct `execve` syscalls), rewriting `#!/bin/sh` and `#!/usr/bin/env x` to `$PREFIX/bin`. Without it, FHS shebangs fail or hit `/system/bin/*`. `$PREFIX` shebangs work without `termux-exec`. Do not depend on `/system/bin/sh`.
+
+## Shells, packages and storage
+
+- **Shells and packages:** `$PREFIX/bin/sh` is `dash` (essential, `readlink "$PREFIX/bin/sh"` and `dpkg -s dash` on device). `bash` is essential and `zsh` is optional (`pkg install zsh`). libc is bionic (`aarch64`, `arm`, `i686`, `x86_64`). Prefer `pkg` over bare `apt`, and check `TERMUX_APP_PACKAGE_MANAGER` for pacman.
+- **Packages:** `termux-tools` provides core utilities (`pkg show termux-tools`), while tools like `git`, `python`, `jq`, `zsh`, `termux-api` and `sudo` are typically optional. Guard external tools with `command -v`.
+- **Shared storage:** `termux-setup-storage` links `~/storage/*` into shared storage, which is mounted `noexec`, forbids symlinks, is case-insensitive and rejects `chmod` (`Operation not permitted`). Keep scripts, state and symlink targets in `$HOME` or `$PREFIX`, and run scripts in shared storage as `sh file`.
+
+## Termux:API, settings, boot and Android limits
+
+- **Termux:API and tools:** `termux-*` API commands require the Termux:API app, the `termux-api` package and Android permissions. Always guard them with `command -v` and provide a fallback. `termux-open`, `termux-wake-lock`, `termux-reload-settings`, `termux-setup-storage` and `termux-fix-shebang` ship with `termux-tools`.
+- **Settings and boot:** User configuration lives in `~/.termux/`. Boot scripts in `~/.termux/boot/` require Termux:Boot (opened once via launcher), and should call `termux-wake-lock` early.
+- **Android limits and detection:** Android 12+ enforces a system-wide phantom process limit and kills heavy background child processes (`signal 9`). Detect Termux with `[ -n "${TERMUX_VERSION:-}" ]` and `$PREFIX`, and inspect versions and architecture with `termux-info`.
 
 ## Root and non-root
-- Termux itself does not need root. The app runs under its own Android user id (`u0_aNNN`); it can access only files with the same owner and a compatible SELinux context. Root bypasses that sandbox.
-- `$PREFIX/bin/su` exists on every install (package `termux-tools`). It looks for a su binary in `/debug_ramdisk/su`, `/sbin/su`, `/system/sbin/su`, `/system/bin/su`, `/system/xbin/su`, `/su/bin/su`, `/magisk/.core/bin/su`, unsets `LD_LIBRARY_PATH` and `LD_PRELOAD`, sets `PATH` to Android directories, and runs the binary. With none found it prints "No su program found on this device" and exits 1. Consequence: `command -v su` succeeds without root; test the result of `su -c true` (with a timeout, since a root manager may ask for approval).
-- Inside `su`, `PATH` has no `$PREFIX/bin` and `LD_PRELOAD` is unset, so Termux commands need an explicit `PATH` (and `LD_PRELOAD` for shebang resolution). A generic su client such as Magisk's inherits the caller's environment and sets `HOME`, `USER`, `LOGNAME`, `SHELL` for the target user unless `-p`/`-m`/`--preserve-environment` is given; other su implementations differ, so check on the device.
-- Files that a root process creates in `$HOME` or `$PREFIX` keep root ownership; non-root app processes may then fail to read or modify them, which can break the Termux environment (the Termux wiki advises against root unless needed). Check with `ls -ln`. `pkg`, `apt`, and `pacman` are patched to refuse to run as root: run package commands without `su`.
-- `pkg install root-repo` adds the repository of packages meant for rooted devices.
-- `sudo` (agnostic-apollo/sudo, package `sudo`) is an optional wrapper around `su` for rooted devices. It needs a `su` binary that supports `-c`, `--shell`, `--preserve-environment`, and `--mount-master` (Magisk and SuperSU do), ideally with root permission granted to Termux. A su wrapper may set `HOME` to `~/.suroot` to keep root-owned files apart. Code calls plain `su -c` and handles failure; it does not require the wrapper.
-- Default: write code that works without root, detect root explicitly, and degrade when it is missing. A feature that needs root states so.
 
-## Device checks over SSH
-A host run shows syntax and logic, not Termux. When a check needs the device (termux-exec, storage, root, Termux:API, the device's dash), ask once per conversation, in the user's language: "Can I reach your Termux device over SSH?" If the user answers with a command, for example `ssh termux` (an alias from the user's own SSH config), call it `$DEV` and use it exactly as given. Never edit SSH config or keys and never guess a host. If the answer is no, list the check with its exact command for the user to run.
-- Probe first, read-only: `$DEV 'uname -o; echo "$PREFIX"; echo "$TMPDIR"'` must print `Android` and two paths; otherwise stop and report. When `$DEV` starts with `ssh`, add `-o BatchMode=yes -o ConnectTimeout=10` right after `ssh`, so a missing key fails instead of waiting for a password.
-- Run code only inside a temporary directory that the same command removes, with `HOME` redirected into it. Send the files as a tar stream so nothing else is written:
-  `tar -c -C DIR FILE... | $DEV 'd=$(mktemp -d "${TMPDIR:?}/agent.XXXXXX") || exit 1; trap "rm -rf \"$d\"" EXIT HUP INT TERM; tar -x -C "$d" && cd "$d" && mkdir home && HOME="$d/home" timeout 60 sh ./SCRIPT ARGS'`
-  The command's exit status is the script's. The trap removes the directory after success, failure, timeout, or a dropped connection (tested against OpenSSH with bash, dash, and zsh as login shell; not on a device).
-- Afterwards `$DEV 'ls -d "${TMPDIR:?}"/agent.* 2>/dev/null'` must print nothing; report that.
-- Without the user's approval, run nothing that changes the device outside that directory: `pkg` or `apt` installs, writes under `$PREFIX`, `~/.termux`, or storage, services, `su`, kill, reboot. Read each script before sending it; one that does any of those runs only in `sandbox-run`.
-- Run the pipe from a POSIX shell (Git Bash or WSL on Windows): PowerShell 5.1 corrupts binary pipelines. Termux's sshd listens on port 8022 and keeps `PATH`, `PREFIX`, `TMPDIR`, `LANG`, and `TERMUX_*` in the session.
+- Termux runs under its own Android uid (`u0_aNNN`) and does not require root.
+- `$PREFIX/bin/su` exists on every install (`termux-tools`) as a wrapper that unsets `LD_*`, resets `PATH` to Android directories, searches su binary paths and exits 1 with `No su program found` if absent. Because `command -v su` always succeeds, test actual root with `su -c true` under a timeout (a root manager may prompt).
+- Inside `su`, `$PREFIX/bin` and `LD_PRELOAD` are absent, so pass an explicit `PATH` (and `LD_PRELOAD` if needed) to run Termux tools.
+- Root-created files in `$HOME` or `$PREFIX` keep root ownership and can break non-root Termux. `pkg`, `apt` and `pacman` refuse to run as root.
+- `sudo` (optional `pkg install sudo`) wraps `su` and requires Magisk/SuperSU-compatible `su` flags. Default to non-root code, detect root explicitly and degrade cleanly.
 
 ## Decision table
-| Situation | Do |
+
+| Situation | Action |
 |---|---|
-| Temp file | `mktemp` under `$TMPDIR`; trap cleanup |
-| Script or executable file | keep it in `$HOME`; `chmod +x` there |
-| Command that may be missing | `command -v x >/dev/null 2>&1 \|\| { echo "x missing: pkg install <pkg>" >&2; exit 1; }` |
-| Android feature (toast, notification, clipboard, battery) | Termux:API behind a guard, with a fallback |
-| Root needed | `su -c` behind a status check, with a non-root path |
-| Long-running background task | document wake-lock and the killer; do not promise reliability |
-| Behavior only the device shows | ask for SSH access (Device checks over SSH) |
-| Unsure about a fact | search official sources; cite the URL in notes |
+| Temp file | `mktemp` under `$TMPDIR` with `EXIT` trap cleanup |
+| Executable or script | Keep in `$HOME` or `$PREFIX` and `chmod +x` there |
+| Optional/external command | `command -v x >/dev/null 2>&1 \|\| { echo "x missing: pkg install <pkg>" >&2; exit 1; }` |
+| Android API (toast, clipboard, battery) | Guard `termux-*` with `command -v` and fallback |
+| Root required | Check `su -c true` with timeout and provide non-root fallback |
+| Long background job | Document `termux-wake-lock` and Android 12+ phantom process limits |

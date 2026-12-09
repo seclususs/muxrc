@@ -10,7 +10,7 @@ Thumbs.db
 
 .config/muxrc/presets/local-*.json
 
-.artifacts/
+.muxrc/
 
 *.enc
 .nomedia

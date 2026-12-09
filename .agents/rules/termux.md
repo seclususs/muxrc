@@ -1,88 +1,47 @@
 ---
 trigger: always_on
-description: "Termux workflow policy"
+description: "Termux routing, target constraints, shell tooling and muxrc log/comment conventions."
 ---
 
-## Entry gate
-1. Open `.agents/skills/using-termux-skills/SKILL.md` with the file viewer when starting a conversation or task, or whenever its text is no longer in context. Memory or a summary of it does not count.
-2. Follow it: it separates discussion from tasks, plans each task, routes it to skills, and says when the work is done. Open each routed `SKILL.md` before the first edit or script run; naming a skill is not reading it.
+# Termux
 
-## Project understanding
-Before the first edit, command, or claim about code in a task, learn the project from its files:
-- Map the repository (`repo-map` in `using-termux-skills`) and read config files (or `--help` text, if present) for the area you will change.
-- Read in full every file you will change and every file that calls or sources it. Search for existing helpers, logger, and naming before writing new ones.
-- Put what the project does and where the change fits in the plan, with file:line. If you cannot, keep reading.
+Termux routing and conventions for this repository.
 
-## Ambiguity gate
-Ask before acting when a request has two or more readings that lead to different work, or lacks a value you cannot find in the repository or on the web (target file, shell dialect, device, scope). Ask one short question with concrete options (tool `ask_question` when present, otherwise plain text) and wait. Do not assume, and do not ask what a search can answer.
+| The task is | Use |
+| --- | --- |
+| to write, lint, format, sandbox or trace shell scripts and wrappers | [termux-shell](../skills/termux-shell/SKILL.md) |
+| to verify or rely on Termux and Android runtime behavior | [termux-environment](../skills/termux-environment/SKILL.md) |
+| to configure Termux `.properties`, colors, fonts, zsh init or boot scripts | [termux-customization](../skills/termux-customization/SKILL.md) |
 
-## Target and host
-- Target: Termux on Android (aarch64 primary; also arm, i686, x86_64), rooted or not. Use `$PREFIX`, `$HOME`, `$TMPDIR`, not FHS paths (`/usr`, `/etc`, `/tmp`, `/bin`). Files use LF.
-- Host (Linux, macOS, Windows) is only the development environment: open `platform-detection` before the first host command, probe OS and tool paths instead of guessing, and note reduced coverage.
-- Run project scripts and snippet files under `.artifacts/temp/` only through `sandbox-run` or `trace-run` (`-n` syntax checks and lint are the exception). Both harnesses redirect `HOME`, `PREFIX`, and `TMPDIR`; neither is a security boundary, so read a script for destructive commands first. With no POSIX shell on the host, do not run it.
-- A host run shows syntax and logic, not Termux. Device-dependent checks follow `termux-environment` (`Device checks over SSH`); without device access, list exact commands for the user.
-- Skill scripts print options with `--help`; run them from the project root by full path, `.agents/skills/<name>/scripts/<file>` (`sh` for `.sh`, `powershell -NoProfile -ExecutionPolicy Bypass -File` for `.ps1`).
+## Target and tooling
 
-## Artifacts
-Every file an agent tool or the agent creates for testing work lives under `.artifacts/<subfolder>/` at the project root, next to `.agents/`. Skill tools write to their own subfolder (`.artifacts/sandbox/`, `.artifacts/trace/`, and so on); manual files, test scripts, plans, and temporary notes go to `.artifacts/temp/`. Before the first manual write, make sure `.artifacts/.gitignore` exists and holds the single line `*`; tools create it, and you create it when it is missing. Do not stage or commit `.artifacts/`, and do not treat it as project code.
+- **Target:** Termux on Android (`aarch64` primary, plus `arm`, `i686` and `x86_64`), rooted or non-root. Use `$PREFIX`, `$HOME` and `$TMPDIR`, never FHS paths (`/usr`, `/etc`, `/tmp`, `/bin`). All files use LF line endings.
+- **Isolated runs:** Never run project scripts directly on the host outside [sandbox-run](../skills/termux-shell/scripts/sandbox-run.sh) or [trace-run](../skills/termux-shell/scripts/trace-run.sh) (`-n` syntax checks and [lint-shell](../skills/termux-shell/scripts/lint-shell.sh) are the exception). A host run verifies syntax and logic only, not Termux or Android behavior.
+- **Scratch files:** `sandbox-run` and `trace-run` write under `.muxrc/` (gitignored).
 
-## Evidence and research
-- Every statement about code, tools, shell behavior, Termux, or test results rests on a file read, a command output, or a primary source from this session. Anything else is a guess, and a guess is not a finding: say "unverified" or "unknown".
-- Search the web for Termux package and API details, tool flags, dialect details, agent-platform behavior, and dependency facts that local files do not settle. Primary sources first (Termux wiki, termux-packages, termux-app, Android and shell manuals, Antigravity documentation). Read the page, not the snippet; cross-check important claims; cite URLs with the version or environment each covers.
-- Evidence before change: a defect claim or a fix needs a failing reproducer run through a harness, or a documented rule it violates (cite the source). A non-behavioral defect (dead code, an unused variable) can instead rest on a deterministic check: a repository-wide search with no references, or a ShellCheck code such as SC2034 or SC2317. Lint INFO, style notes, and "could fail" are leads, not defects. "No findings" is a valid result.
-- Intent check before changing or reporting code that looks wrong: `git --no-pager log -S'TEXT' --format='%h %s%n%b' -- PATH` (commits that introduced or deleted TEXT; the reason is usually in the body) or `git --no-pager log -L START,END:PATH -s --format='%h %s%n%b'` (history of a line range), then read the nearby comments. No output means no matching commit. A recorded decision stands unless new evidence contradicts its reason.
+## Shell standards
 
-## Making changes
-- Discover paths and names by searching the repository. Do not hard-code file names in rules, skills, or scripts.
-- Planning, checks, and when work is done: `using-termux-skills`.
-
-## Reading tool output
-- Terminal output can be cut by pagers, buffers, or tool limits. Run git as `git --no-pager`, and never pipe evidence through `head`, `tail`, or `less`.
-- Diffs: run `diff-collect` (skill `code-review`), not `git diff` in the terminal.
-- Output that may exceed about 200 lines goes to a file first (the tools' `--out` option), then is read in ranges of at most 250 lines up to the last line; confirm the total line count.
-- A result missing its expected end (an `END` line, a closing line, the last line number) is truncated: read it again in smaller ranges.
-
-## Code standards
-- KISS, DRY, SRP, reusable, idempotent, fail-fast. No side effects on source; single-purpose functions.
-- Defensive: scope variables (`local` where supported), quote `"${VAR}"`, validate arguments up front.
-- Streams: data on stdout; logs and errors on stderr (`>&2`).
-- Lint sh/bash with ShellCheck (project `.shellcheckrc`); skip zsh. Format sh/bash with `format-shell`; zsh is diff-only (shfmt can corrupt zsh syntax).
+- Keep sourced libraries and modules free of side effects at source time.
+- Scope variables (`local` where supported), quote `"${VAR}"` and put `--` before operands.
+- Send data to stdout, and send logs and errors to stderr (`>&2`).
+- Lint sh and bash with [lint-shell](../skills/termux-shell/scripts/lint-shell.sh), and skip ShellCheck on zsh (`zsh -n` plus diff-only `shfmt` advisory). Format sh and bash with [format-shell](../skills/termux-shell/scripts/format-shell.sh), and never auto-rewrite `.zsh`.
 
 ## Output contract by code role
-Follow the project's own convention first: `repo-map` reports logger use (`logui.*`) and recent commit subjects, and call sites show the rest. The defaults below apply when the project has none.
-- Installers and general utilities: log text is flat (no indent) and lowercase, with prefixes `[*]` info, `[+]` success, `[-]` warn/skip, `[!]` error, `[?]` prompt.
-- Wrappers that shadow a system command (for example `sudo`, `ls`, `grep`) and integrations with an external CLI: no prefixes and no project logger. Keep native wording, streams, and exit codes; do not restyle existing messages.
-- Identify this code by what it does (search definitions and call sites), not by file name or path. Files can be split, merged, or moved; the contract stays with the code.
-- Changing wrapper or integration code is allowed when the task needs it. Show native-behavior evidence: output and exit code before and after.
+
+Follow [repo-map](../skills/termux-shell/scripts/repo-map.sh) (`logui.*` calls) first. Defaults when none exists:
+
+- **Installers and general utilities:** flat lowercase log text (no indent) with prefixes `[*]` info, `[+]` success, `[-]` warn/skip, `[!]` error and `[?]` prompt.
+- **System-command wrappers and CLI integrations:** no prefixes and no project logger. Keep native wording, streams and exit codes. Identify wrappers by role ([wrapper-names.txt](../skills/termux-shell/scripts/wrapper-names.txt) feeds lint `L002`), not file name, and verify output and exit code before and after changes.
 
 ## Log text
-A Termux phone screen is narrow: about 50 columns at the default font and about 37 when zoomed.
-- A log message is at most 36 characters, so a 4-character prefix plus the text fits 40 columns. Shorter is better.
-- State the fact, not the story: no cause chains, no narration of steps, no repeated success messages. Log what the reader needs to act on.
-- A message that needs more is split into several log calls of one short fact each, never one long line. A value such as a path goes on its own line.
-```sh
-# wrong: one long message
-log_error "agent failed to run the task because the project context was not loaded"
-# right: two short facts
-log_error "project context not loaded"
-log_error "agent task run aborted"
-```
+
+A Termux phone screen is narrow (~50 columns at default font, ~37 zoomed).
+
+- Keep each log message at most 36 characters (4-char prefix plus text fits 40 columns).
+- State one short fact per log call: no cause chains, step narration or repeated success messages. Put paths on their own line.
 
 ## Comments
-- Write a comment only when it adds what the code does not show: a non-obvious reason, a Termux or Android constraint, a workaround, a hazard. Do not describe what the code does.
-- No numbered or step comments (`# 1.`, `# Step 2`, `# First,`): they read like a tutorial. Name what a block is for, or write nothing.
-- Section banners use hash borders equal to the title length:
-```text
-#######
-# title
-#######
-```
 
-## Commits
-Never commit automatically. Pause before `git add`, show the draft message, and ask for approval to stage and commit.
-Match the style of recent commits when the history has one. Defaults:
-- No conventional prefixes (`feat:`, `fix:`).
-- Subject: imperative (`Add`, `Fix`, `Drop`), at most 52 characters, no trailing period (`Add idempotent storage setup check`, not `feat: added storage check.`).
-- Body: a blank line after the subject, then short paragraphs separated by blank lines. No bullets or lists. Each line at most 72 characters. Say what changed and why, one idea per paragraph.
-- Pass the message with `git commit -F <file>`, or with one `-m` per paragraph (git puts a blank line between `-m` values, which fits paragraphs).
-- Write the message file with the file-edit tool (Windows PowerShell redirection adds a BOM or UTF-16) and measure its line lengths with a command such as `awk '{ print length($0) }' FILE`, not by eye.
+- Explain only the non-obvious *why* (a Termux/Android constraint, workaround or hazard).
+- No numbered or step comments (`# 1.`, `# Step 2:`, `# First,`). Lint `C002` flags them.
+- Section banners use `#` borders equal to the title length (`#######` / `# title` / `#######`).

@@ -32,7 +32,7 @@ Options:
                      (used by format-shell.sh)
   --out FILE         write the findings to FILE (UTF-8, LF) and print only the
                      SUMMARY line; use for output longer than about 200 lines
-                     (convention: .artifacts/lint/report.txt at the project root)
+                     (convention: .muxrc/lint/report.txt at the project root)
   -h, --help         show this help
 
 Output: LEVEL FILE:LINE [CODE] message, then one SUMMARY line.
@@ -464,7 +464,7 @@ lint_file() {
             printf "%s %s:%s [%s] %s\n", lv, file, ln, code, rest
           }' >> "${out}"
       else
-        skip_once shellcheck "not installed; heuristics only (see platform-detection for hints)"
+        skip_once shellcheck "not installed; heuristics only"
       fi
       if [ "${d}" = bash ]; then
         if have bash; then
@@ -497,7 +497,7 @@ lint_file() {
           skip_once shfmt "no .editorconfig found; formatting style unverifiable"
         fi
       else
-        skip_once shfmt "not installed; formatting unverified (see platform-detection)"
+        skip_once shfmt "not installed; formatting unverified"
       fi
       ;;
     zsh)
@@ -549,9 +549,9 @@ else
     exit 2
   }
   if git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
-    git -c core.quotepath=off ls-files -co --exclude-standard | awk '!/^\.agents?\// && !/^\.artifacts\//' > "${tmp}/files.list"
+    git -c core.quotepath=off ls-files -co --exclude-standard | awk '!/^\.agents?\// && !/^\.muxrc\//' > "${tmp}/files.list"
   else
-    find . -type f ! -path './.git/*' ! -path './.agent/*' ! -path './.agents/*' ! -path './.artifacts/*' | sed 's|^\./||' | LC_ALL=C sort > "${tmp}/files.list"
+    find . -type f ! -path './.git/*' ! -path './.agent/*' ! -path './.agents/*' ! -path './.muxrc/*' | sed 's|^\./||' | LC_ALL=C sort > "${tmp}/files.list"
   fi
 fi
 
@@ -595,7 +595,7 @@ if [ -n "${outfile}" ]; then
     echo "${summary}"
   } > "${outfile}" || exit 2
   case ${outfile} in
-    */.artifacts/*) [ -e "${outfile%%/.artifacts/*}/.artifacts/.gitignore" ] || printf '*\n' > "${outfile%%/.artifacts/*}/.artifacts/.gitignore" ;;
+    */.muxrc/*) [ -e "${outfile%%/.muxrc/*}/.muxrc/.gitignore" ] || printf '*\n' > "${outfile%%/.muxrc/*}/.muxrc/.gitignore" ;;
   esac
   echo "lint-shell: findings written to ${outfile}"
 else

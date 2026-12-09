@@ -23,7 +23,7 @@ Options:
   --write         rewrite sh and bash files in place (default: print the diff only)
   --root DIR      project root (default: git toplevel, else current dir)
   --out FILE      write the diff to FILE (UTF-8, LF); convention:
-                  .artifacts/format/diff.txt at the project root
+                  .muxrc/format/diff.txt at the project root
   -h, --help      show this help
 
 Output: diff (check mode), SKIP lines, then one line:
@@ -84,7 +84,7 @@ done
 
 if ! command -v shfmt > /dev/null 2>&1; then
   echo "format-shell: shfmt not installed; formatting not checked." >&2
-  echo "format-shell: install it (see platform-detection for the host package manager) or format by hand following .editorconfig." >&2
+  echo "format-shell: install shfmt or format by hand following .editorconfig." >&2
   exit 3
 fi
 [ -f "${lint}" ] || {
@@ -185,7 +185,7 @@ if [ -n "${outfile}" ]; then
     echo "${summary}"
   } > "${outfile}" || exit 2
   case ${outfile} in
-    */.artifacts/*) [ -e "${outfile%%/.artifacts/*}/.artifacts/.gitignore" ] || printf '*\n' > "${outfile%%/.artifacts/*}/.artifacts/.gitignore" ;;
+    */.muxrc/*) [ -e "${outfile%%/.muxrc/*}/.muxrc/.gitignore" ] || printf '*\n' > "${outfile%%/.muxrc/*}/.muxrc/.gitignore" ;;
   esac
   echo "format-shell: output written to ${outfile}"
 else

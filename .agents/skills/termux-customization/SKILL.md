@@ -1,44 +1,45 @@
 ---
 name: termux-customization
-description: Configures Termux .properties (validated by check-termux-config), colors, zsh init modules, prompt, and startup speed. Use for theming, tuning, or boot scripts.
+description: "Configures Termux .properties (check-termux-config), colors, fonts, zsh init, aliases, prompt, startup speed and boot/services. Use for theming, shell init or Termux config."
 ---
 
 # Termux customization
 
-Code goes through `code-writing`; runtime facts through `termux-environment`.
+Termux configuration, theming and zsh startup rules. Shell linting uses [termux-shell](../termux-shell/SKILL.md) and Android path limits live in [termux-environment](../termux-environment/SKILL.md).
 
-## Workflow
-1. Facts: read the existing config and how the shell loads modules. Do not assume file locations.
-2. Place the change (table below). One concern per file; extend, do not duplicate.
-3. Edit minimally, keeping the existing style and banner comments.
-4. Validate: `sh .agents/skills/termux-customization/scripts/check-termux-config.sh FILE...` (or `.ps1`) for `.properties`; the lint gate for shell code.
-5. Install idempotently: symlink with `ln -sfn`; back up an existing user file before replacing it; never overwrite user config silently.
-6. Tell the user how to apply it on the device (`termux-reload-settings`, new session, or app restart) and what you could not verify.
+## Placement
 
-## Where a change belongs
-| Goal | Place | Apply |
+| Goal | Location | Apply |
 |---|---|---|
-| Extra keys, cursor, bell, keyboard, fullscreen | `~/.termux/termux.properties` | `termux-reload-settings` (some need an app restart) |
+| Extra keys, cursor, bell, keyboard, fullscreen | `~/.termux/termux.properties` | `termux-reload-settings` (some require app restart) |
 | Colors | `~/.termux/colors.properties` | `termux-reload-settings` |
 | Font | `~/.termux/font.ttf` | `termux-reload-settings` |
 | Aliases, functions, prompt, completion | zsh module sourced by `.zshrc` | new shell |
-| Variables needed by all shells | `.zshenv` (minimal) | new shell |
-| Command that must behave like a system command | wrapper (native output, no log prefixes) | new shell |
-| Run at device boot | script in `~/.termux/boot/` (Termux:Boot app) | reboot; script in `$HOME`, executable |
-| Long-running service | `termux-services` | per its docs |
+| Variables for all shells | `.zshenv` (minimal) | new shell |
+| System-command wrapper | wrapper function (native output, no log prefixes) | new shell |
+| Boot task | executable script in `~/.termux/boot/` (Termux:Boot) | reboot (keep script in `$HOME`) |
+| Long-running service | `termux-services` (`runit`) | per `termux-services` docs |
 
-## Rules
-- Startup speed: measure first ([zsh.md](../code-writing/references/zsh.md)), remove forks from startup, defer heavy plugins, cache completion; report before and after timings.
-- Keep the prompt cheap: no blocking git or network calls on every prompt.
-- `allow-external-apps` lets other apps run commands in Termux: security-sensitive; change it only on explicit request.
-- Prefer a few durable options over large themes; every added option must earn its place.
+## Validate and apply
 
-## Gotchas
-- `.properties` is Java Properties text: a trailing space is part of the value (`true ` is not `true`), a trailing backslash continues the line, `#` and `!` start comments, CR bytes join the values.
-- The format cannot reject unknown keys: a typo does nothing visible. Check spelling against [termux-properties.md](./references/termux-properties.md).
-- `extra-keys` is a nested array: rows of strings or `{key: 'X', popup: {...}}` objects. Check bracket and quote balance (the validator does).
-- Colors are `#RGB` or `#RRGGBB`; slots: `color0`-`color15`, `foreground`, `background`, `cursor`.
-- Shared storage cannot hold files that must be executable or symlinked; keep config in `$HOME`.
-- The Termux:Styling add-on app can overwrite colors and font; tell the user manual edits may be replaced.
-- The key table snapshots the official template and can lag: an unknown-key WARN means verify against the Termux wiki, not wrong.
-- Boot scripts run without a terminal: no prompts, no `tty` assumptions, call `termux-wake-lock` first when work must continue.
+Validate `.properties` files with [check-termux-config.sh](scripts/check-termux-config.sh) ([check-termux-config.ps1](scripts/check-termux-config.ps1) on Windows):
+
+```sh
+sh scripts/check-termux-config.sh FILE...
+```
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-termux-config.ps1 FILE...
+```
+
+- Install config links idempotently with `ln -sfn`, and back up existing user files before replacing them.
+- Tell the user how to apply changes (`termux-reload-settings`, new session or app restart).
+
+## Rules and gotchas
+
+- **Startup speed:** Measure before and after (`time zsh -i -c exit`, `zprof` in [dialects.md](../termux-shell/references/dialects.md#startup-speed)). Remove forks from startup, defer heavy plugins, cache completions and keep prompts free of blocking git or network calls.
+- **Security:** `allow-external-apps` lets external Android apps execute commands in Termux, so change it only on explicit request.
+- **Java `.properties` syntax:** Trailing spaces become part of the value (`true ` != `true`), trailing `\` continues lines, `#` and `!` start comments and CRLF corrupts values. Unknown keys are silently ignored, so verify keys against [properties.md](references/properties.md).
+- **`extra-keys`:** Nested array of strings or `{key: 'X', popup: {...}}` objects. Validate bracket and quote balance with `check-termux-config`. Because [termux-keys.tsv](scripts/termux-keys.tsv) snapshots an upstream template, an unknown-key `WARN` means check the Termux wiki before assuming a typo.
+- **Colors and styling add-on:** Colors use `#RGB` or `#RRGGBB` for `color0`-`color15`, `foreground`, `background` and `cursor`. Warn the user that the Termux:Styling add-on can overwrite `colors.properties` and `font.ttf`.
+- **Shared storage and boot:** Never place executable or symlinked configs in shared storage. Boot scripts run without a tty, so avoid prompts and call `termux-wake-lock` early when needed.

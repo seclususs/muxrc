@@ -40,7 +40,7 @@ $sh = Find-Tool 'sh'
 if (-not $sh) { $sh = Find-Tool 'bash' }
 if (-not $sh) {
   [Console]::Error.WriteLine('trace-run: no POSIX shell found (sh/bash). Install Git for Windows (bundles sh.exe) or use WSL.')
-  [Console]::Error.WriteLine('trace-run: for runtime verification of Termux behavior use the Termux container or a device (see platform-detection).')
+  [Console]::Error.WriteLine('trace-run: for runtime verification of Termux behavior use a Termux container or device.')
   exit 3
 }
 # Expose discovered Git and MSYS2 binaries to the child POSIX shell.

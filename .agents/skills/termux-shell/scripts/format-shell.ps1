@@ -23,7 +23,7 @@ Options:
   --write         rewrite sh and bash files in place (default: print the diff only)
   --root DIR      project root (default: git toplevel, else current dir)
   --out FILE      write the diff to FILE (UTF-8, LF); convention:
-                  .artifacts/format/diff.txt at the project root
+                  .muxrc/format/diff.txt at the project root
   -h, --help      show this help
 
 Output: diff (check mode), SKIP lines, then one line:
@@ -100,7 +100,7 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
 $shfmt = Find-Tool 'shfmt'
 if (-not $shfmt) {
   [Console]::Error.WriteLine('format-shell: shfmt not installed; formatting not checked.')
-  [Console]::Error.WriteLine('format-shell: install it (see platform-detection for the host package manager) or format by hand following .editorconfig.')
+  [Console]::Error.WriteLine('format-shell: install shfmt or format by hand following .editorconfig.')
   exit 3
 }
 if (-not (Test-Path -LiteralPath $lintPath -PathType Leaf)) { Fail-Usage 'format-shell: lint-shell.ps1 not found next to this script' }
@@ -158,9 +158,9 @@ if ($outFile -ne '') {
   $all = @($diffText) + @($report) + $summary
   [System.IO.File]::WriteAllText($outFile, ($all -join "`n") + "`n")
   $norm = $outFile.Replace('\', '/')
-  $idx = $norm.IndexOf('/.artifacts/')
+  $idx = $norm.IndexOf('/.muxrc/')
   if ($idx -ge 0) {
-    $gi = $norm.Substring(0, $idx) + '/.artifacts/.gitignore'
+    $gi = $norm.Substring(0, $idx) + '/.muxrc/.gitignore'
     if (-not (Test-Path -LiteralPath $gi)) { [System.IO.File]::WriteAllText($gi, "*`n") }
   }
   Write-Output "format-shell: output written to $outFile"

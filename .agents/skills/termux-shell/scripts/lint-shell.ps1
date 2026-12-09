@@ -32,7 +32,7 @@ Options:
                      (used by format-shell.ps1)
   --out FILE         write the findings to FILE (UTF-8, LF) and print only the
                      SUMMARY line; use for output longer than about 200 lines
-                     (convention: .artifacts/lint/report.txt at the project root)
+                     (convention: .muxrc/lint/report.txt at the project root)
   -h, --help         show this help
 
 Output: LEVEL FILE:LINE [CODE] message, then one SUMMARY line.
@@ -382,7 +382,7 @@ function Lint-File([string]$f, [string]$d) {
         $out.Add(('{0} {1}:{2} [{3}] {4}' -f $lv, $m.Groups[1].Value, $m.Groups[2].Value, $code, $rest))
       }
     }
-    else { Skip-Once 'shellcheck' 'not installed; heuristics only (see platform-detection for hints)' }
+    else { Skip-Once 'shellcheck' 'not installed; heuristics only' }
     $se = ''
     if ($d -eq 'bash') {
       if ($bashExe) { $se = [string](Invoke-Native $bashExe @('-n', $fp) | Select-Object -First 1) }
@@ -408,7 +408,7 @@ function Lint-File([string]$f, [string]$d) {
       }
       else { Skip-Once 'shfmt' 'no .editorconfig found; formatting style unverifiable' }
     }
-    else { Skip-Once 'shfmt' 'not installed; formatting unverified (see platform-detection)' }
+    else { Skip-Once 'shfmt' 'not installed; formatting unverified' }
   }
   elseif ($d -eq 'zsh') {
     if ($zshExe) {
@@ -469,13 +469,13 @@ else {
   $inGit = $false
   if ($haveGit) { $null = & git rev-parse --is-inside-work-tree 2>$null; $inGit = ($LASTEXITCODE -eq 0) }
   if ($inGit) {
-    foreach ($x in @(& git -c core.quotepath=off ls-files -co --exclude-standard 2>$null)) { if ($x -and ($x -notmatch '^\.agents?/') -and ($x -notmatch '^\.artifacts/')) { $fileList.Add($x) } }
+    foreach ($x in @(& git -c core.quotepath=off ls-files -co --exclude-standard 2>$null)) { if ($x -and ($x -notmatch '^\.agents?/') -and ($x -notmatch '^\.muxrc/')) { $fileList.Add($x) } }
   }
   else {
     $prefixLen = (Get-Location).Path.TrimEnd('\', '/').Length + 1
     foreach ($x in (Walk-Files (Get-Location).Path)) {
       $rel = $x.Substring($prefixLen).Replace('\', '/')
-      if ($rel -match '^\.agents?/' -or $rel -match '^\.artifacts/') { continue }
+      if ($rel -match '^\.agents?/' -or $rel -match '^\.muxrc/') { continue }
       $fileList.Add($rel)
     }
   }
@@ -504,9 +504,9 @@ if ($outFile -ne '') {
   if ($dir) { $null = New-Item -ItemType Directory -Force -Path $dir }
   [System.IO.File]::WriteAllText($outFile, ((@($out) + $summary) -join "`n") + "`n")
   $norm = $outFile.Replace('\', '/')
-  $idx = $norm.IndexOf('/.artifacts/')
+  $idx = $norm.IndexOf('/.muxrc/')
   if ($idx -ge 0) {
-    $gi = $norm.Substring(0, $idx) + '/.artifacts/.gitignore'
+    $gi = $norm.Substring(0, $idx) + '/.muxrc/.gitignore'
     if (-not (Test-Path -LiteralPath $gi)) { [System.IO.File]::WriteAllText($gi, "*`n") }
   }
   Write-Output "lint-shell: findings written to $outFile"

@@ -17,7 +17,7 @@ Options:
                  default: from shebang/extension; posix -> dash, else busybox, else sh
   --tail N       lines shown per stream (default 30)
   --timeout S    kill after S seconds (default 60; needs the timeout command)
-  --out DIR      keep logs in DIR (default: <project>/.artifacts/trace/<UTC time>, path printed)
+  --out DIR      keep logs in DIR (default: <project>/.muxrc/trace/<UTC time>, path printed)
   -h, --help     show this help
 
 Notes:
@@ -144,19 +144,19 @@ case ${shell_name} in
     ;;
 esac
 if [ -z "${shell_name}" ]; then
-  echo "trace-run: requested shell is not installed on this host (see platform-detection)" >&2
+  echo "trace-run: requested shell is not installed on this host" >&2
   exit 3
 fi
 
 if [ -z "${outdir}" ]; then
   root=$(git rev-parse --show-toplevel 2> /dev/null) || root=$(pwd)
-  outdir="${root}/.artifacts/trace/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  outdir="${root}/.muxrc/trace/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 fi
 mkdir -p "${outdir}" || exit 2
 outdir=$(cd "${outdir}" && pwd) || exit 2
-# Output convention: .artifacts/ ignores itself in git, whatever the subfolder
+# Output convention: .muxrc/ ignores itself in git, whatever the subfolder
 case ${outdir} in
-  */.artifacts/*) [ -e "${outdir%%/.artifacts/*}/.artifacts/.gitignore" ] || printf '*\n' > "${outdir%%/.artifacts/*}/.artifacts/.gitignore" ;;
+  */.muxrc/*) [ -e "${outdir%%/.muxrc/*}/.muxrc/.gitignore" ] || printf '*\n' > "${outdir%%/.muxrc/*}/.muxrc/.gitignore" ;;
 esac
 stdout_log="${outdir}/stdout.log"
 trace_log="${outdir}/trace.log"
