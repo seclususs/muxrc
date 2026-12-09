@@ -134,6 +134,7 @@ commands:
   strip <target>       strip exif metadata (file/dir)
   spoof [pre] <target> inject decoy metadata (file/dir)
   sync <target>        sync dates to exif (file/dir)
+  dirdate <dir>        set image dates from folder name
   rename <dir> <pfx>   rename photos by date
   compress [opt] <tgt> compress video to hevc (file/dir)
 
@@ -164,6 +165,10 @@ media() {
     sync)
       shift
       bash "${MUXRC_DIR}/bash/media/date-sync.sh" "$@"
+      ;;
+    dirdate)
+      shift
+      bash "${MUXRC_DIR}/bash/media/dir-date.sh" "$@"
       ;;
     rename)
       shift
