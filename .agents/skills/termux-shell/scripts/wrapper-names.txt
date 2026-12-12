@@ -81,3 +81,6 @@ open
 which
 
 # Project names (add below)
+acpi
+notify-send
+passwd

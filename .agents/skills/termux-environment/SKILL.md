@@ -1,11 +1,11 @@
 ---
 name: termux-environment
-description: "Termux and Android runtime facts ($PREFIX, dash sh, termux-exec, shared storage, su/root, Termux:API). Use when writing or verifying Termux/Android scripts."
+description: "Provides Termux and Android runtime constraints ($PREFIX, dash sh, termux-exec, shared storage, su/root, Termux:API). Use when verifying device behavior; skip for pure shell syntax."
 ---
 
 # Termux environment
 
-Termux and Android runtime constraints ([facts.md](references/facts.md)). Verify live device state (`termux-info`, `dpkg -s`, `pkg show`) before relying on version-specific behavior.
+Termux and Android runtime constraints. Verify live device state (`termux-info`, `dpkg -s`, `pkg show`) before relying on version-specific behavior, and read [facts.md](references/facts.md) when you need upstream source URLs or device verification commands.
 
 ## Layout and environment
 
@@ -20,10 +20,10 @@ Termux and Android runtime constraints ([facts.md](references/facts.md)). Verify
 - **Packages:** `termux-tools` provides core utilities (`pkg show termux-tools`), while tools like `git`, `python`, `jq`, `zsh`, `termux-api` and `sudo` are typically optional. Guard external tools with `command -v`.
 - **Shared storage:** `termux-setup-storage` links `~/storage/*` into shared storage, which is mounted `noexec`, forbids symlinks, is case-insensitive and rejects `chmod` (`Operation not permitted`). Keep scripts, state and symlink targets in `$HOME` or `$PREFIX`, and run scripts in shared storage as `sh file`.
 
-## Termux:API, settings, boot and Android limits
+## Termux:API, boot and Android limits
 
 - **Termux:API and tools:** `termux-*` API commands require the Termux:API app, the `termux-api` package and Android permissions. Always guard them with `command -v` and provide a fallback. `termux-open`, `termux-wake-lock`, `termux-reload-settings`, `termux-setup-storage` and `termux-fix-shebang` ship with `termux-tools`.
-- **Settings and boot:** User configuration lives in `~/.termux/`. Boot scripts in `~/.termux/boot/` require Termux:Boot (opened once via launcher), and should call `termux-wake-lock` early.
+- **Boot and settings:** For `.properties` and `~/.termux/boot/` placement rules, use [termux-customization](../termux-customization/SKILL.md). At runtime, Termux:Boot runs scripts only after the Termux:Boot app has been opened once via the Android launcher.
 - **Android limits and detection:** Android 12+ enforces a system-wide phantom process limit and kills heavy background child processes (`signal 9`). Detect Termux with `[ -n "${TERMUX_VERSION:-}" ]` and `$PREFIX`, and inspect versions and architecture with `termux-info`.
 
 ## Root and non-root
