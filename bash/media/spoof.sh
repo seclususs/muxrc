@@ -13,16 +13,14 @@ check_dependencies() {
 
 usage() {
   echo "usage: media spoof [preset_json_file] <target>"
-  echo "inject decoy exif metadata into target."
-  echo "omitting preset selects a random natural template."
-  echo "output is saved to ~/muxrc-out/decoys/"
+  echo "strip existing metadata and inject decoy exif"
+  echo "in place. omitting preset selects a random template."
 }
 
 resolve_preset() {
   local preset_input="${1:-}"
-  local script_dir
-  script_dir="$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")"
-  local repo_presets="${script_dir}/../../assets/presets"
+  # shellcheck disable=SC2154
+  local repo_presets="${MUXRC_DIR}/assets/presets"
   local user_presets="${XDG_CONFIG_HOME:-${HOME}/.config}/muxrc/presets"
   local clean_name="${preset_input%.json}"
 
@@ -42,9 +40,8 @@ resolve_preset() {
 }
 
 select_random_preset() {
-  local script_dir
-  script_dir="$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")"
-  local repo_presets="${script_dir}/../../assets/presets"
+  # shellcheck disable=SC2154
+  local repo_presets="${MUXRC_DIR}/assets/presets"
   local user_presets="${XDG_CONFIG_HOME:-${HOME}/.config}/muxrc/presets"
   local -A seen=()
   local -a candidates=()
@@ -54,7 +51,7 @@ select_random_preset() {
   if [[ -d "${user_presets}" ]]; then
     for p in "${user_presets}"/*.json; do
       if [[ -f "${p}" ]]; then
-        bname="$(basename "${p}")"
+        bname="$(basename -- "${p}")"
         seen["${bname}"]=1
         candidates+=("${p}")
       fi
@@ -64,7 +61,7 @@ select_random_preset() {
   if [[ -d "${repo_presets}" ]]; then
     for p in "${repo_presets}"/*.json; do
       if [[ -f "${p}" ]]; then
-        bname="$(basename "${p}")"
+        bname="$(basename -- "${p}")"
         if [[ -z "${seen[${bname}]:-}" ]]; then
           seen["${bname}"]=1
           candidates+=("${p}")
@@ -85,24 +82,23 @@ select_random_preset() {
 execute_spoof() {
   local preset_file="${1:-}"
   local target_path="${2:-}"
-  local output_dir="${3:-}"
 
-  if [[ -z "${preset_file}" || -z "${target_path}" || -z "${output_dir}" ]]; then
+  if [[ -z "${preset_file}" || -z "${target_path}" ]]; then
     log_error "missing spoof parameters"
     return 1
   fi
 
-  local output_target
   local msg_target
   local key
   local val
   local -a args=()
 
-  if [[ ! -d "${output_dir}" ]]; then
-    mkdir -p "${output_dir}"
-  fi
-
   if [[ -d "${target_path}" ]]; then
+    if [[ ! -w "${target_path}" ]]; then
+      log_error "dir not writable: ${target_path}"
+      return 1
+    fi
+
     local file_count=0
     file_count=$(find "${target_path}" -maxdepth 1 -type f 2> /dev/null | wc -l || echo 0)
 
@@ -111,21 +107,15 @@ execute_spoof() {
       return 0
     fi
 
-    local confirm=""
-    log_prompt "inject ${file_count} files? [y/N]: "
-    read -r confirm
-    if [[ ! "${confirm}" =~ ^[Yy]$ ]]; then
+    if ! prompt_confirm "inject ${file_count} files?" "N"; then
       log_warn "aborted"
       return 1
     fi
 
-    clean_dir_outputs "${target_path}" "${output_dir}"
-    output_target="${output_dir}/"
-    msg_target="dir $(basename "${target_path}")"
+    msg_target="dir $(basename -- "${target_path}")"
   elif [[ -f "${target_path}" ]]; then
-    output_target="${output_dir}/$(basename "${target_path}")"
-    msg_target="file $(basename "${target_path}")"
-    [[ -f "${output_target}" ]] && rm -f "${output_target}"
+    validate_file_writable "${target_path}" || return 1
+    msg_target="file $(basename -- "${target_path}")"
   else
     log_error "unsupported target: ${target_path}"
     return 1
@@ -148,8 +138,8 @@ execute_spoof() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   start_spinner "injecting decoy into ${msg_target}"
-  if exiftool "${args[@]}" -o "${output_target}" "${target_path}" > /dev/null 2>&1; then
-    stop_spinner "success" "decoy saved to ${output_target}"
+  if exiftool -overwrite_original_in_place -all= "${args[@]}" -- "${target_path}" > /dev/null 2>&1; then
+    stop_spinner "success" "decoy injected"
     trap - EXIT INT TERM
     return 0
   else
@@ -167,7 +157,6 @@ main() {
 
   local preset_file=""
   local target_path=""
-  local output_dir="${HOME}/muxrc-out/decoys"
 
   if [[ $# -eq 1 ]]; then
     target_path="$1"
@@ -179,27 +168,19 @@ main() {
     exit 1
   fi
 
-  if [[ ! -e "${target_path}" ]]; then
-    log_error "target not found: ${target_path}"
-    exit 1
-  fi
-
-  if [[ ! -r "${target_path}" ]]; then
-    log_error "target not readable: ${target_path}"
-    exit 1
-  fi
+  validate_target_readable "${target_path}" || exit 1
 
   if [[ -z "${preset_file}" ]]; then
     preset_file=$(select_random_preset) || exit 1
     local p_name
-    p_name="$(basename "${preset_file%.json}")"
+    p_name="$(basename -- "${preset_file%.json}")"
     log_info "using random template: ${p_name}"
   fi
 
   check_dependencies || exit 1
   require_non_root || exit 1
 
-  execute_spoof "${preset_file}" "${target_path}" "${output_dir}"
+  execute_spoof "${preset_file}" "${target_path}"
 }
 
 main "$@"

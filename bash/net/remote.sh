@@ -113,6 +113,22 @@ get_device_ip() {
   printf "%s\n" "${ip_addr}"
 }
 
+get_vpn_ips() {
+  local vpn_lines=""
+  vpn_lines=$(run_ip_cmd -4 -o addr show 2> /dev/null | awk '$2 ~ /^(tailscale|tun|wg)/ {split($4, a, "/"); if (a[1] != "") print a[1]}' || true)
+  if [[ -z "${vpn_lines}" ]] && command -v ifconfig > /dev/null 2>&1; then
+    vpn_lines=$(ifconfig 2> /dev/null | awk '
+      /^[a-zA-Z0-9_.-]+:/ { iface = $1; sub(/:$/, "", iface) }
+      /^[[:space:]]*inet / {
+        ip = $2; sub(/^addr:/, "", ip)
+        if (ip != "127.0.0.1" && iface ~ /^(tailscale|tun|wg)/) print ip
+      }
+    ' || true)
+  fi
+
+  [[ -n "${vpn_lines}" ]] && printf "%s\n" "${vpn_lines}"
+}
+
 get_active_clients() {
   local port="${1:-8022}"
   local my_uid="${EUID:-$(id -u)}"
@@ -242,24 +258,10 @@ status_remote() {
   lan_ip=$(get_device_ip)
 
   local vpn_ips=()
-  local vpn_lines=""
-  vpn_lines=$(run_ip_cmd -4 -o addr show 2> /dev/null | awk '$2 ~ /^(tailscale|tun|wg)/ {print $2 " " $4}' | cut -d/ -f1 || true)
-  if [[ -z "${vpn_lines}" ]] && command -v ifconfig > /dev/null 2>&1; then
-    vpn_lines=$(ifconfig 2> /dev/null | awk '
-      /^[a-zA-Z0-9_.-]+:/ { iface = $1; sub(/:$/, "", iface) }
-      /^[[:space:]]*inet / {
-        ip = $2; sub(/^addr:/, "", ip)
-        if (ip != "127.0.0.1" && iface ~ /^(tailscale|tun|wg)/) print iface " " ip
-      }
-    ' || true)
-  fi
-  if [[ -n "${vpn_lines}" ]]; then
-    while read -r vpn_iface vpn_addr; do
-      if [[ -n "${vpn_iface}" && -n "${vpn_addr}" ]]; then
-        vpn_ips+=("${vpn_addr}")
-      fi
-    done <<< "${vpn_lines}"
-  fi
+  local vip=""
+  while IFS= read -r vip; do
+    [[ -n "${vip}" ]] && vpn_ips+=("${vip}")
+  done < <(get_vpn_ips)
 
   local connect_cmds=()
   for vip in "${vpn_ips[@]}"; do
@@ -489,7 +491,7 @@ pair_client_key() {
   fi
 
   local vpn_ip
-  vpn_ip=$(run_ip_cmd -4 -o addr show 2> /dev/null | awk '$2 ~ /^(tailscale|tun|wg)/ {print $4}' | cut -d/ -f1 | head -n 1 || true)
+  vpn_ip=$(get_vpn_ips | head -n 1 || true)
   if [[ -n "${vpn_ip}" && "${vpn_ip}" != "${lan_ip}" ]]; then
     local vpn_target="${current_user}@${vpn_ip}"
     log_info "ssh vpn: ${vpn_target}:${port}"
@@ -584,7 +586,7 @@ record_history_entry() {
   total_lines=$(wc -l < "${log_file}" 2> /dev/null || echo 0)
   if ((total_lines > max_lines)); then
     local tmp_log
-    tmp_log=$(mktemp "${log_file}.XXXXXX" 2> /dev/null || mktemp)
+    tmp_log=$(make_temp_file "$(basename "${log_file}")" "$(dirname "${log_file}")")
     if tail -n "${max_lines}" "${log_file}" > "${tmp_log}" 2> /dev/null && mv -f "${tmp_log}" "${log_file}" 2> /dev/null; then
       :
     else

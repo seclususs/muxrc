@@ -2,15 +2,6 @@
 .idea/
 *~
 *.swp
-
 .DS_Store
 Thumbs.db
-
-.zsh_history
-
-.config/muxrc/presets/local-*.json
-
 .muxrc/
-
-*.enc
-.nomedia

@@ -33,7 +33,7 @@ fi
 _lib_dir="${_sh_dir}/lib"
 [ ! -d "${_lib_dir}" ] && _lib_dir="${_sh_dir}"
 
-for _module in colors.sh logger.sh formatter.sh validator.sh prompt.sh net.sh shredder.sh; do
+for _module in colors.sh logger.sh formatter.sh validator.sh prompt.sh fs.sh net.sh shredder.sh; do
   if [ -f "${_lib_dir}/${_module}" ]; then
     . "${_lib_dir}/${_module}"
   else

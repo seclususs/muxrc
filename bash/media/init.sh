@@ -11,22 +11,15 @@ export MUXRC_DIR="${MUXRC_DIR:-${_repo_dir}}"
 # shellcheck source=../../sh/init.sh
 source "${MUXRC_DIR}/sh/init.sh"
 
-export MUXRC_OUT="${MUXRC_OUT:-${HOME}/muxrc-out}"
-export MUXRC_DECOY_OUT="${MUXRC_DECOY_OUT:-${MUXRC_OUT}/decoys}"
-export MUXRC_COMP_OUT="${MUXRC_COMP_OUT:-${MUXRC_OUT}/compressed}"
-
-ensure_media_dirs() {
-  mkdir -p "${MUXRC_OUT}" "${MUXRC_DECOY_OUT}" "${MUXRC_COMP_OUT}"
-}
-
-clean_dir_outputs() {
-  local src_dir="${1:-}" out_dir="${2:-}" f
-  [[ -d "${src_dir}" && -d "${out_dir}" ]] || return 0
-  [[ "${src_dir}" -ef "${out_dir}" ]] && return 0
-  for f in "${src_dir}"/*; do
-    [[ -f "${f}" ]] && rm -f -- "${out_dir}/${f##*/}"
-  done
-  return 0
+setup_timezone() {
+  # Android does not export TZ by default; fetch from system property for Perl/exiftool
+  if [[ -z "${TZ:-}" ]] && command -v getprop > /dev/null 2>&1; then
+    local sys_tz
+    sys_tz=$(getprop persist.sys.timezone 2> /dev/null || true)
+    if [[ -n "${sys_tz}" ]]; then
+      export TZ="${sys_tz}"
+    fi
+  fi
 }
 
 unset _media_init_dir _repo_dir

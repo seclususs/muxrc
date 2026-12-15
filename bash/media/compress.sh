@@ -40,18 +40,10 @@ compress_video() {
     return 1
   fi
 
-  if [[ ! -f "${target_file}" ]]; then
-    log_error "file '${target_file}' not found"
-    return 1
-  fi
+  validate_file_writable "${target_file}" || return 1
 
   if [[ ! -r "${target_file}" ]]; then
     log_error "file '${target_file}' not readable"
-    return 1
-  fi
-
-  if [[ ! -w "${target_file}" ]]; then
-    log_error "file '${target_file}' not writable"
     return 1
   fi
 
@@ -160,10 +152,7 @@ compress_batch() {
   total_fmt=$(format_bytes "${total_bytes}")
 
   log_info "found ${total} videos (${total_fmt})"
-  local confirm=""
-  log_prompt "start batch compression? [y/N]: "
-  read -r confirm
-  if [[ ! "${confirm}" =~ ^[Yy]$ ]]; then
+  if ! prompt_confirm "start batch compression?" "N"; then
     log_warn "aborted"
     return 1
   fi
@@ -219,10 +208,7 @@ main() {
     exit 1
   fi
 
-  if [[ ! -e "${target}" ]]; then
-    log_error "target '${target}' not found"
-    exit 1
-  fi
+  validate_target_readable "${target}" || exit 1
 
   check_dependencies || exit 1
   require_non_root || exit 1

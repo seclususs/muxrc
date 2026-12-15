@@ -18,12 +18,8 @@ sudo() {
     return 0
   fi
 
-  local _sudo_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/muxrc"
-  local _sudo_ts_file="$_sudo_cache_dir/sudo_ts"
-
   if [[ "$1" == "-k" || "$1" == "-K" ]]; then
     typeset -g _SUDO_TS=0
-    rm -f "$_sudo_ts_file" 2> /dev/null
     if [[ $# -eq 1 ]]; then
       return 0
     fi

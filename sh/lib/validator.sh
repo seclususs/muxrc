@@ -170,3 +170,24 @@ is_ssh_session() {
 
   return 1
 }
+
+##################################
+# Verifies that a port is 1..65535
+##################################
+validate_port() {
+  local port="${1:-}"
+
+  case "${port}" in
+    '' | *[!0-9]*)
+      log_error "invalid port (1-65535)"
+      return 1
+      ;;
+  esac
+
+  if [ "${#port}" -gt 5 ] || [ "${port}" -lt 1 ] || [ "${port}" -gt 65535 ]; then
+    log_error "invalid port (1-65535)"
+    return 1
+  fi
+
+  return 0
+}

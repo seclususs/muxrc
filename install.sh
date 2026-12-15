@@ -34,8 +34,8 @@ install_packages() {
   local -a pkgs=(
     zsh git wget curl ncurses-utils bc coreutils findutils grep sed gawk jq
     termux-exec termux-api termux-services nano fzf openssh unzip tar p7zip
-    unrar exiftool steghide openssl-tool nmap tcpdump dnsutils whois tor
-    proxychains-ng ffmpeg sudo
+    unrar exiftool openssl-tool nmap dnsutils whois tor proxychains-ng ffmpeg
+    sudo
   )
   local -a missing_pkgs=()
   local pkg
@@ -67,15 +67,10 @@ setup_directories() {
   mkdir -p "${HOME}/.config/muxrc/presets"
   mkdir -p "${HOME}/.config/sudo"
   mkdir -p "${HOME}/.cache/muxrc/run"
-  mkdir -p "${HOME}/.local/share/muxrc/vault"
   mkdir -p "${HOME}/.local/share/Trash"
   mkdir -p "${zsh_plugins_dir}"
   mkdir -p "${HOME}/.local/state/zsh"
   mkdir -p "${HOME}/.termux/boot"
-  mkdir -p "${HOME}/muxrc-out/stripped"
-  mkdir -p "${HOME}/muxrc-out/decoys"
-  mkdir -p "${HOME}/muxrc-out/extracted"
-  mkdir -p "${HOME}/muxrc-out/captures"
 
   local preset
   local bname
@@ -102,7 +97,7 @@ setup_sudo_wrapper() {
 
   mkdir -p "${shadow_dir}"
 
-  if [[ -f "${shadow_file}" || -f "${HOME}/.config/muxrc/sudo_hash" || -f "${HOME}/.sudo_hash" ]]; then
+  if [[ -f "${shadow_file}" ]]; then
     return 0
   fi
 
@@ -129,7 +124,7 @@ setup_sudo_wrapper() {
     local current_user="${USER:-$(whoami 2> /dev/null || id -un 2> /dev/null || echo "termux")}"
     local days_since_epoch=$(($(date +%s 2> /dev/null || echo 0) / 86400))
     local tmp_file
-    tmp_file=$(mktemp "${shadow_dir}/shadow.XXXXXX" 2> /dev/null || mktemp "${TMPDIR:-/tmp}/shadow.XXXXXX")
+    tmp_file=$(make_temp_file "shadow" "${shadow_dir}")
     printf '%s:%s:%s:0:99999:7:::\n' "${current_user}" "${hash}" "${days_since_epoch}" > "${tmp_file}"
     chmod 600 "${tmp_file}"
     mv -f "${tmp_file}" "${shadow_file}"
@@ -139,7 +134,6 @@ setup_sudo_wrapper() {
       printf '%s\n%s\n' "${sudo_pass}" "${sudo_pass}" | "${termux_passwd}" > /dev/null 2>&1 || true
     fi
 
-    rm -f "${HOME}/.config/muxrc/sudo_hash" "${HOME}/.sudo_hash" 2> /dev/null || true
     log_success "shadow password configured"
   else
     log_error "passwords mismatch"
@@ -269,10 +263,6 @@ main() {
   setup_storage
   enable_repos
   install_packages
-
-  if [[ -f "${SCRIPT_DIR}/bash/common/migrate.sh" ]]; then
-    bash "${SCRIPT_DIR}/bash/common/migrate.sh"
-  fi
 
   setup_directories "${dotfiles_dir}" "${zsh_plugins_dir}"
   setup_sudo_wrapper

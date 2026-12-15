@@ -30,11 +30,9 @@ trash() {
 }
 
 untrash() {
-  local search_dirs=()
-  [[ -d "$TRASH_DIR" ]] && search_dirs+=("$TRASH_DIR")
-  [[ -d "$HOME/.trash" && "$HOME/.trash" != "$TRASH_DIR" ]] && search_dirs+=("$HOME/.trash")
+  [[ -d "$TRASH_DIR" ]] || return 0
   local item
-  item=$(for d in "${search_dirs[@]}"; do ls -1t "$d" 2> /dev/null; done | fzf --prompt="restore> ") || return
+  item=$(ls -1t "$TRASH_DIR" 2> /dev/null | fzf --prompt="restore> ") || return
   if [[ -n "$item" ]]; then
     local orig_name="${item%.*}"
     if [[ "$item" =~ '\.[0-9]+\.[0-9]+$' ]]; then
@@ -50,8 +48,6 @@ untrash() {
 
     if [[ -e "$TRASH_DIR/$item" ]]; then
       mv -- "$TRASH_DIR/$item" "$target_dest"
-    elif [[ -e "$HOME/.trash/$item" ]]; then
-      mv -- "$HOME/.trash/$item" "$target_dest"
     fi
   fi
 }

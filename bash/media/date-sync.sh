@@ -19,34 +19,20 @@ validate_target() {
     return 1
   fi
 
-  if [[ ! -e "${target}" ]]; then
-    log_error "target '${target}' not found"
+  validate_target_readable "${target}" || return 1
+
+  if [[ -f "${target}" ]]; then
+    validate_file_writable "${target}" || return 1
+  elif [[ -d "${target}" ]] && [[ ! -w "${target}" ]]; then
+    log_error "target directory not writable"
     return 1
   fi
-
-  if [[ ! -r "${target}" ]]; then
-    log_error "target '${target}' not readable"
-    return 1
-  fi
-
-  return 0
 }
 
 usage() {
   echo "usage: media sync <file_or_directory>"
   echo "sync file modification timestamps with internal"
   echo "exif creation dates (QuickTime UTC compatible)."
-}
-
-setup_timezone() {
-  # Android does not export TZ by default; fetch from system property for Perl/exiftool
-  if [[ -z "${TZ:-}" ]] && command -v getprop > /dev/null 2>&1; then
-    local sys_tz
-    sys_tz=$(getprop persist.sys.timezone 2> /dev/null || true)
-    if [[ -n "${sys_tz}" ]]; then
-      export TZ="${sys_tz}"
-    fi
-  fi
 }
 
 sync_metadata_dates() {
@@ -60,10 +46,7 @@ sync_metadata_dates() {
       return 0
     fi
 
-    local confirm=""
-    log_prompt "sync ${file_count} files? [y/N]: "
-    read -r confirm
-    if [[ ! "${confirm}" =~ ^[Yy]$ ]]; then
+    if ! prompt_confirm "sync ${file_count} files?" "N"; then
       log_warn "aborted"
       return 1
     fi
@@ -85,7 +68,7 @@ sync_metadata_dates() {
     "-MediaModifyDate<FileModifyDate" \
     "-QuickTime:CreationDate<FileModifyDate" \
     "-CreationTime<FileModifyDate" \
-    "${target}" > /dev/null 2>&1; then
+    -- "${target}" > /dev/null 2>&1; then
     stop_spinner "success" "metadata dates synced"
     trap - EXIT INT TERM
   else

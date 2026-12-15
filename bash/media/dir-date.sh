@@ -28,17 +28,6 @@ usage() {
   echo "folder names using 12:00:00 as default time."
 }
 
-setup_timezone() {
-  # Android does not export TZ by default; fetch from system property for Perl/exiftool
-  if [[ -z "${TZ:-}" ]] && command -v getprop > /dev/null 2>&1; then
-    local sys_tz
-    sys_tz=$(getprop persist.sys.timezone 2> /dev/null || true)
-    if [[ -n "${sys_tz}" ]]; then
-      export TZ="${sys_tz}"
-    fi
-  fi
-}
-
 parse_folder_date() {
   local name="${1:-}"
   local dd mm yyyy parsed

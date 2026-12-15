@@ -37,15 +37,6 @@ usage() {
   echo "  --tor              route via tor/proxychains"
 }
 
-validate_port() {
-  local port="${1:-}"
-  if [[ ! "${port}" =~ ^[0-9]+$ ]] || ((10#${port} < 1 || 10#${port} > 65535)); then
-    log_error "invalid port (1-65535)"
-    return 1
-  fi
-  return 0
-}
-
 run_net_tool() {
   local secs="${1}"
   local tor_mode="${2}"

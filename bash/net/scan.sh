@@ -100,7 +100,7 @@ execute_scan() {
   nmap_args+=("${target}")
 
   local scan_out=""
-  scan_out=$(mktemp "${TMPDIR:-/data/data/com.termux/files/usr/tmp}/scan.XXXXXX" 2> /dev/null || mktemp)
+  scan_out=$(make_temp_file "scan")
   trap 'cleanup_spinner; rm -f "${scan_out}" 2> /dev/null' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM

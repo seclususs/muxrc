@@ -145,12 +145,7 @@ passwd() {
     printf '%s\n%s\n' "$new_pass" "$new_pass" | command "$termux_passwd" > /dev/null 2>&1 || true
   fi
 
-  local _sudo_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/muxrc"
-  rm -f "$_sudo_cache_dir/sudo_ts" 2> /dev/null
   typeset -g _SUDO_TS=0
-
-  local _sudo_cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/muxrc"
-  rm -f "$_sudo_cfg_dir/sudo_hash" "$HOME/.sudo_hash" 2> /dev/null || true
 
   print "passwd: password updated successfully"
   return 0

@@ -15,6 +15,8 @@ alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
 
+alias clean-history='rm -f "${HISTFILE:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history}" "${HISTFILE:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history}.LOCK" "${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history" "${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history.LOCK" "${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history_root" "${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history_root.LOCK" 2> /dev/null; HISTSIZE=0 SAVEHIST=0; whence fc > /dev/null 2>&1 && fc -p; exec zsh'
+
 alias rm='rm -i'
 alias cp='cp -i'
 alias mv='mv -i'

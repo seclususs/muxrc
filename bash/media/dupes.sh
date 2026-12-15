@@ -119,18 +119,13 @@ confirm_and_delete() {
   fi
 
   local total_to_delete
-  local confirm=""
 
   total_to_delete=$(wc -l < "${delete_list}")
   if [[ "${total_to_delete}" -eq 0 ]]; then
     return 0
   fi
 
-  local count="${total_to_delete}"
-  log_prompt "delete ${count} files? [y/N]: "
-  read -r confirm
-
-  if [[ "${confirm:-}" =~ ^[Yy]$ ]]; then
+  if prompt_confirm "delete ${total_to_delete} files?" "N"; then
     start_spinner "deleting duplicates"
     xargs -r -d '\n' rm -f -- < "${delete_list}"
     stop_spinner "success" "deleted ${total_to_delete} files"
@@ -152,7 +147,7 @@ main() {
   check_dependencies || exit 1
   require_non_root || exit 1
 
-  tmp_dir=$(mktemp -d)
+  tmp_dir=$(make_temp_dir "dupes")
   trap 'rm -rf "${tmp_dir}"; cleanup_spinner' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM

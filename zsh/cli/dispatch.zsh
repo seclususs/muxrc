@@ -6,38 +6,18 @@ typeset -g MUXRC_DIR="${MUXRC_DIR:-${ZSH_CONFIG_DIR:+${ZSH_CONFIG_DIR:h}}}"
 typeset -g MUXRC_DIR="${MUXRC_DIR:-$HOME/muxrc}"
 source "${MUXRC_DIR}/sh/init.sh"
 
-_run_as_root() {
-  if [[ "$EUID" -eq 0 ]]; then
-    bash "$@"
-  elif (( $+functions[sudo] )) || whence sudo > /dev/null 2>&1; then
-    sudo bash "$@"
-  else
-    log_error "root required"
-    return 1
-  fi
-}
-
-_has_help_flag() {
-  (( $@[(Ie)-h] || $@[(Ie)--help] ))
-}
-
 ###############
 # Network Tools
 ###############
 _net_help() {
   cat << 'EOF'
-net: network opsec & privacy tools
+net: network & tor tools
 
 usage: net <command> [args]
 
 commands:
-  sweep [cidr]         scan local arp subnet
   scan [opts] <tgt>    scan ports & services
-  sniff [opts]         capture or read pcap
   recon [opts] <tgt>   dns, whois, http & tls
-  mac [action]         mac address spoofer
-  identity [action]    rotate opsec identity
-  killswitch [act]     firewall leak killswitch
   tor [action]         tor opsec service
   remote [action]      ssh remote manager
 
@@ -53,53 +33,13 @@ net() {
       _net_help
       return 0
       ;;
-    sweep)
-      shift
-      if _has_help_flag "$@"; then
-        bash "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
-      else
-        _run_as_root "${MUXRC_DIR}/bash/net/sweep.sh" "$@"
-      fi
-      ;;
     scan)
       shift
       bash "${MUXRC_DIR}/bash/net/scan.sh" "$@"
       ;;
-    sniff)
-      shift
-      if _has_help_flag "$@"; then
-        bash "${MUXRC_DIR}/bash/net/sniff.sh" "$@"
-      else
-        _run_as_root "${MUXRC_DIR}/bash/net/sniff.sh" "$@"
-      fi
-      ;;
     recon)
       shift
       bash "${MUXRC_DIR}/bash/net/recon.sh" "$@"
-      ;;
-    mac)
-      shift
-      if _has_help_flag "$@"; then
-        bash "${MUXRC_DIR}/bash/net/mac.sh" "$@"
-      else
-        _run_as_root "${MUXRC_DIR}/bash/net/mac.sh" "$@"
-      fi
-      ;;
-    identity)
-      shift
-      if _has_help_flag "$@"; then
-        bash "${MUXRC_DIR}/bash/net/identity.sh" "$@"
-      else
-        _run_as_root "${MUXRC_DIR}/bash/net/identity.sh" "$@"
-      fi
-      ;;
-    killswitch)
-      shift
-      if _has_help_flag "$@"; then
-        bash "${MUXRC_DIR}/bash/net/killswitch.sh" "$@"
-      else
-        _run_as_root "${MUXRC_DIR}/bash/net/killswitch.sh" "$@"
-      fi
       ;;
     tor)
       shift
@@ -131,11 +71,9 @@ usage: media <command> [args]
 
 commands:
   dupes <dir>          find duplicate files
-  strip <target>       strip exif metadata (file/dir)
   spoof [pre] <target> inject decoy metadata (file/dir)
   sync <target>        sync dates to exif (file/dir)
   dirdate <dir>        set image dates from folder name
-  rename <dir> <pfx>   rename photos by date
   compress [opt] <tgt> compress video to hevc (file/dir)
 
 run 'media <command> -h' for subcommand details
@@ -154,10 +92,6 @@ media() {
       shift
       bash "${MUXRC_DIR}/bash/media/dupes.sh" "$@"
       ;;
-    strip)
-      shift
-      bash "${MUXRC_DIR}/bash/media/strip.sh" "$@"
-      ;;
     spoof)
       shift
       bash "${MUXRC_DIR}/bash/media/spoof.sh" "$@"
@@ -169,10 +103,6 @@ media() {
     dirdate)
       shift
       bash "${MUXRC_DIR}/bash/media/dir-date.sh" "$@"
-      ;;
-    rename)
-      shift
-      bash "${MUXRC_DIR}/bash/media/rename.sh" "$@"
       ;;
     compress)
       shift
@@ -194,84 +124,6 @@ media() {
       if [[ -x /system/bin/media ]] && /system/bin/media "$@" 2> /dev/null; then
         return $?
       fi
-      log_error "unknown command: $subcmd"
-      return 1
-      ;;
-  esac
-}
-
-################
-# Security Tools
-################
-_sec_help() {
-  cat << 'EOF'
-sec: data security & privacy tools
-
-usage: sec <command> [args]
-
-commands:
-  encrypt <file>       aes-256-cbc encrypt to vault
-  decrypt <f> [out]    decrypt vault file
-  stego                hide/extract in image
-  shred <file>         secure permanent delete
-  panic [flags]        emergency one-shot secure burn
-
-run 'sec <command> -h' for subcommand details
-EOF
-}
-
-sec() {
-  local subcmd="${1:-}"
-
-  case "$subcmd" in
-    -h | --help)
-      _sec_help
-      return 0
-      ;;
-    encrypt)
-      shift
-      bash "${MUXRC_DIR}/bash/sec/crypt.sh" --encrypt "$@"
-      ;;
-    decrypt)
-      shift
-      bash "${MUXRC_DIR}/bash/sec/crypt.sh" --decrypt "$@"
-      ;;
-    stego)
-      shift
-      bash "${MUXRC_DIR}/bash/sec/stego.sh" "$@"
-      ;;
-    shred)
-      shift
-      bash "${MUXRC_DIR}/bash/sec/shred.sh" "$@"
-      ;;
-    panic)
-      shift
-      bash "${MUXRC_DIR}/bash/sec/panic.sh" "$@"
-      local exit_code=$?
-      if [[ $exit_code -eq 0 ]]; then
-        local arg
-        local is_dry=0
-        for arg in "$@"; do
-          if [[ "$arg" == "-n" || "$arg" == "--dry-run" || "$arg" == "-h" || "$arg" == "--help" ]]; then
-            is_dry=1
-            break
-          fi
-        done
-        if [[ $is_dry -eq 0 ]]; then
-          HISTSIZE=0
-          SAVEHIST=0
-          if whence fc > /dev/null 2>&1; then
-            fc -p
-          fi
-        fi
-      fi
-      return $exit_code
-      ;;
-    "")
-      _sec_help
-      return 1
-      ;;
-    *)
       log_error "unknown command: $subcmd"
       return 1
       ;;

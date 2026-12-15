@@ -52,8 +52,6 @@ EOF
     return 1
   fi
 
-  local _sudo_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/muxrc"
-  local _sudo_ts_file="$_sudo_cache_dir/sudo_ts"
   local authenticated=0
 
   if [[ "$EUID" -eq 0 ]]; then

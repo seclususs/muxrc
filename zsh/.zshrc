@@ -11,10 +11,8 @@ local _zsh_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/zsh"
 
 if [[ "$EUID" -eq 0 ]]; then
   HISTFILE="$_zsh_state_dir/history_root"
-  [[ ! -f "$HISTFILE" && -f "$HOME/.zsh_history_root" ]] && mv "$HOME/.zsh_history_root" "$HISTFILE" 2> /dev/null
 else
   HISTFILE="$_zsh_state_dir/history"
-  [[ ! -f "$HISTFILE" && -f "$HOME/.zsh_history" ]] && mv "$HOME/.zsh_history" "$HISTFILE" 2> /dev/null
 fi
 
 HISTSIZE=10000

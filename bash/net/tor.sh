@@ -39,6 +39,25 @@ EOF
   fi
 }
 
+get_tor_pid() {
+  local pid_file="${1:-}"
+  if [[ -z "${pid_file}" || ! -f "${pid_file}" || ! -r "${pid_file}" ]]; then
+    return 1
+  fi
+
+  local tpid=""
+  IFS= read -r tpid < "${pid_file}" || true
+  tpid="${tpid#"${tpid%%[![:space:]]*}"}"
+  tpid="${tpid%"${tpid##*[![:space:]]}"}"
+
+  if [[ -n "${tpid}" && "${tpid}" =~ ^[0-9]+$ ]] && kill -0 "${tpid}" 2> /dev/null; then
+    printf '%s\n' "${tpid}"
+    return 0
+  fi
+
+  return 1
+}
+
 start_tor() {
   local opsec_dir="${1:-}"
   local torrc="${2:-}"
@@ -50,10 +69,12 @@ start_tor() {
     return 1
   fi
 
+  local managed_pid=""
+  managed_pid=$(get_tor_pid "${pid_file}" || true)
   local existing_pid=""
   existing_pid=$(pgrep -x tor 2> /dev/null | head -n 1 || true)
   if [[ -n "${existing_pid}" ]]; then
-    if [[ -f "${pid_file}" ]] && [[ "$(< "${pid_file}")" == "${existing_pid}" ]]; then
+    if [[ -n "${managed_pid}" ]] && [[ "${managed_pid}" == "${existing_pid}" ]]; then
       log_warn "tor running (pid ${existing_pid})"
       return 0
     else
@@ -97,13 +118,11 @@ EOF
   start_spinner "waiting for tor"
 
   for ((i = 0; i < 50; i++)); do
-    if [[ -f "${pid_file}" ]]; then
-      tpid=$(cat "${pid_file}" 2> /dev/null || true)
-      if [[ -n "${tpid}" ]] && kill -0 "${tpid}" 2> /dev/null; then
-        stop_spinner "success" "tor started (pid: ${tpid})"
-        trap - EXIT INT TERM
-        return 0
-      fi
+    tpid=$(get_tor_pid "${pid_file}" || true)
+    if [[ -n "${tpid}" ]]; then
+      stop_spinner "success" "tor started (pid: ${tpid})"
+      trap - EXIT INT TERM
+      return 0
     fi
     sleep 0.1
   done
@@ -209,16 +228,7 @@ run_tor_command() {
 
   require_cmd proxychains4 || return 1
 
-  local is_running=0
-  if [[ -f "${pid_file}" ]]; then
-    local tpid
-    tpid=$(cat "${pid_file}" 2> /dev/null || true)
-    if [[ -n "${tpid}" ]] && kill -0 "${tpid}" 2> /dev/null; then
-      is_running=1
-    fi
-  fi
-
-  if [[ ${is_running} -eq 0 ]]; then
+  if ! get_tor_pid "${pid_file}" > /dev/null; then
     start_tor "${opsec_dir}" "${torrc}" "${tor_data}" "${pid_file}" || return 1
   fi
 
@@ -235,16 +245,7 @@ check_tor_connection() {
 
   require_cmd curl jq || return 1
 
-  local is_running=0
-  if [[ -f "${pid_file}" ]]; then
-    local tpid
-    tpid=$(cat "${pid_file}" 2> /dev/null || true)
-    if [[ -n "${tpid}" ]] && kill -0 "${tpid}" 2> /dev/null; then
-      is_running=1
-    fi
-  fi
-
-  if [[ ${is_running} -eq 0 ]]; then
+  if ! get_tor_pid "${pid_file}" > /dev/null; then
     log_warn "tor not running"
     return 1
   fi

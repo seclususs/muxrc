@@ -5,11 +5,11 @@
 ################
 set -euo pipefail
 
-source "$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")/init.sh"
+source "$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")/../../sh/init.sh"
 
 usage() {
-  echo "usage: sec panic [-f|--force] [-n|--dry-run]"
-  echo "emergency one-shot secure wipe of credentials, history, and vault."
+  echo "usage: muxrc panic [-f|--force] [-n|--dry-run]"
+  echo "emergency one-shot secure wipe of credentials, history, and outputs."
 }
 
 get_targets() {
@@ -19,9 +19,9 @@ get_targets() {
   local cache_dir="${XDG_CACHE_HOME:-${HOME}/.cache}"
   local -a candidates=()
 
-  # Vault and encrypted storage
-  candidates+=("${data_dir}/muxrc/vault")
-  candidates+=("${HOME}/.vault")
+  # Muxrc logs and runtime state
+  candidates+=("${state_dir}/muxrc")
+  candidates+=("${cache_dir}/muxrc/run")
 
   # Cryptographic keys and identities
   candidates+=("${HOME}/.ssh")
@@ -36,15 +36,11 @@ get_targets() {
   # Shell histories and project trash
   candidates+=("${state_dir}/zsh/history")
   candidates+=("${state_dir}/zsh/history_root")
-  candidates+=("${HOME}/.zsh_history")
-  candidates+=("${HOME}/.zsh_history_root")
   candidates+=("${HOME}/.bash_history")
-  if [[ -n "${HISTFILE:-}" && "${HISTFILE}" != "${HOME}/.zsh_history" && "${HISTFILE}" != "${HOME}/.bash_history" ]]; then
+  if [[ -n "${HISTFILE:-}" && "${HISTFILE}" != "${state_dir}/zsh/history" && "${HISTFILE}" != "${state_dir}/zsh/history_root" && "${HISTFILE}" != "${HOME}/.bash_history" ]]; then
     candidates+=("${HISTFILE}")
   fi
-  candidates+=("${cache_dir}/muxrc/clip_history.log")
   candidates+=("${data_dir}/Trash")
-  candidates+=("${HOME}/.trash")
 
   local item
   for item in "${candidates[@]}"; do
@@ -105,11 +101,60 @@ wipe_clipboard() {
 confirm_panic() {
   local confirm=""
 
-  log_warn "destroying credentials & vault"
+  log_warn "destroying credentials & data"
   log_prompt "type 'PANIC' to confirm: "
   read -r confirm
 
   [[ "${confirm}" == "PANIC" ]]
+}
+
+stop_pid_file() {
+  local pid_file="${1:-}"
+  local include_children="${2:-0}"
+  local signal_name="${3:-TERM}"
+
+  if [[ -z "${pid_file}" || ! -f "${pid_file}" || ! -r "${pid_file}" ]]; then
+    return 0
+  fi
+
+  local pid=""
+  IFS= read -r pid < "${pid_file}" || true
+  pid="${pid#"${pid%%[![:space:]]*}"}"
+  pid="${pid%"${pid##*[![:space:]]}"}"
+
+  if [[ -z "${pid}" || ! "${pid}" =~ ^[0-9]+$ ]]; then
+    return 0
+  fi
+
+  if ! kill -0 "${pid}" 2> /dev/null; then
+    return 0
+  fi
+
+  if [[ "${include_children}" -eq 1 ]] && command -v pkill > /dev/null 2>&1; then
+    pkill -"${signal_name}" -P "${pid}" 2> /dev/null || true
+  fi
+
+  kill -"${signal_name}" "${pid}" 2> /dev/null || true
+  local i=0
+  for ((i = 0; i < 20; i++)); do
+    if ! kill -0 "${pid}" 2> /dev/null; then
+      return 0
+    fi
+    sleep 0.05
+  done
+
+  if [[ "${include_children}" -eq 1 ]] && command -v pkill > /dev/null 2>&1; then
+    pkill -KILL -P "${pid}" 2> /dev/null || true
+  fi
+  kill -KILL "${pid}" 2> /dev/null || true
+}
+
+stop_background_monitors() {
+  local state_dir="${XDG_STATE_HOME:-${HOME}/.local/state}"
+  local cache_dir="${XDG_CACHE_HOME:-${HOME}/.cache}"
+
+  stop_pid_file "${state_dir}/muxrc/sshd_monitor.pid" 1 TERM
+  stop_pid_file "${cache_dir}/muxrc/run/tor.pid" 0 INT
 }
 
 main() {
@@ -176,6 +221,8 @@ main() {
     fi
   fi
 
+  stop_background_monitors
+
   trap 'cleanup_spinner' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
@@ -185,7 +232,7 @@ main() {
   done
 
   wipe_clipboard 0
-  stop_spinner "success" "panic complete: vault destroyed"
+  stop_spinner "success" "panic complete"
   trap - EXIT INT TERM
 }
 
