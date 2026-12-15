@@ -23,9 +23,9 @@ validate_target_dir() {
 }
 
 usage() {
-  echo "usage: media dupes <directory>"
-  echo "scan directory for duplicate files by size and"
-  echo "sha256 hash, with interactive deletion."
+  echo "usage: media dupes <dir>"
+  echo ""
+  echo "find and delete duplicates via sha256."
 }
 
 scan_file_sizes() {

@@ -11,8 +11,6 @@ source "${MUXRC_DIR}/sh/init.sh"
 ###############
 _net_help() {
   cat << 'EOF'
-net: network & tor tools
-
 usage: net <command> [args]
 
 commands:
@@ -65,16 +63,14 @@ net() {
 #############
 _media_help() {
   cat << 'EOF'
-media: media & file processing tools
-
 usage: media <command> [args]
 
 commands:
   dupes <dir>          find duplicate files
-  spoof [pre] <target> inject decoy metadata (file/dir)
-  sync <target>        sync dates to exif (file/dir)
-  dirdate <dir>        set image dates from folder name
-  compress [opt] <tgt> compress video to hevc (file/dir)
+  spoof [pre] <tgt>    inject decoy metadata
+  sync <tgt>           sync file & exif dates
+  dirdate <dir>        set exif from folder
+  compress [opt] <tgt> compress video to hevc
 
 run 'media <command> -h' for subcommand details
 EOF

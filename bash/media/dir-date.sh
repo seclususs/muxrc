@@ -23,9 +23,9 @@ validate_target() {
 }
 
 usage() {
-  echo "usage: media dirdate <directory>"
-  echo "set image exif and file dates from dd-mm-yyyy"
-  echo "folder names using 12:00:00 as default time."
+  echo "usage: media dirdate <dir>"
+  echo ""
+  echo "set exif dates from dd-mm-yyyy folder name."
 }
 
 parse_folder_date() {

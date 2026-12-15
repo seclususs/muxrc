@@ -34,7 +34,7 @@ shred_file() {
     trap 'cleanup_spinner' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    start_spinner "shredding $(basename "${target_file}")"
+    start_spinner "shredding $(basename -- "${target_file}")"
     shred -u -z -n 3 -- "${target_file}"
     stop_spinner "success" "file destroyed"
     trap - EXIT INT TERM

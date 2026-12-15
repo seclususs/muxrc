@@ -24,11 +24,12 @@ check_dependencies() {
 }
 
 usage() {
-  echo "usage: media compress [--1080p] <file_or_directory>"
-  echo "re-compress video file or directory using ffmpeg libx265"
-  echo "hevc crf 18 with original audio/metadata copy."
+  echo "usage: media compress [options] <target>"
+  echo ""
+  echo "re-compress video with hevc (crf 18)."
+  echo ""
   echo "options:"
-  echo "  --1080p   downscale resolutions above 1080p keeping aspect ratio"
+  echo "  --1080p            cap video height at 1080p"
 }
 
 compress_video() {
@@ -53,9 +54,9 @@ compress_video() {
   fi
 
   local dir_name
-  dir_name="$(dirname "${target_file}")"
+  dir_name="$(dirname -- "${target_file}")"
   local file_name
-  file_name="$(basename "${target_file}")"
+  file_name="$(basename -- "${target_file}")"
 
   local ext="${file_name##*.}"
   if [[ "${ext}" == "${file_name}" ]]; then
@@ -67,10 +68,10 @@ compress_video() {
   local temp_file="${dir_name}/.${base}.muxrc-temp.${ext}"
 
   CURRENT_TEMP="${temp_file}"
-  rm -f "${temp_file}" 2> /dev/null || true
+  rm -f -- "${temp_file}" 2> /dev/null || true
 
   local orig_size
-  orig_size=$(stat -c '%s' "${target_file}" 2> /dev/null || wc -c < "${target_file}")
+  orig_size=$(stat -c '%s' -- "${target_file}" 2> /dev/null || wc -c < "${target_file}")
 
   log_info "compressing ${file_name} to hevc"
 
@@ -103,15 +104,15 @@ compress_video() {
     return 1
   fi
 
-  touch -r "${target_file}" "${temp_file}" 2> /dev/null || true
+  touch -r "${target_file}" -- "${temp_file}" 2> /dev/null || true
 
   local new_size
-  new_size=$(stat -c '%s' "${temp_file}" 2> /dev/null || wc -c < "${temp_file}")
+  new_size=$(stat -c '%s' -- "${temp_file}" 2> /dev/null || wc -c < "${temp_file}")
 
   local new_fmt
   new_fmt=$(format_bytes "${new_size}")
 
-  if ! mv -f "${temp_file}" "${target_file}"; then
+  if ! mv -f -- "${temp_file}" "${target_file}"; then
     log_error "failed to save output"
     return 1
   fi
@@ -132,9 +133,12 @@ compress_batch() {
   local -a video_files=()
   local f
 
+  local find_dir="${target_dir}"
+  [[ "${find_dir}" == -* ]] && find_dir="./${find_dir}"
+
   while IFS= read -r -d '' f; do
     video_files+=("${f}")
-  done < <(find "${target_dir}" -maxdepth 1 -type f \( -iname "*.mp4" -o -iname "*.mkv" -o -iname "*.mov" -o -iname "*.m4v" -o -iname "*.avi" \) -print0 2> /dev/null | sort -z)
+  done < <(find "${find_dir}" -maxdepth 1 -type f \( -iname "*.mp4" -o -iname "*.mkv" -o -iname "*.mov" -o -iname "*.m4v" -o -iname "*.avi" \) -print0 2> /dev/null | sort -z)
 
   local total=${#video_files[@]}
   if [[ "${total}" -eq 0 ]]; then
@@ -145,7 +149,7 @@ compress_batch() {
   local total_bytes=0
   local f_size
   for f in "${video_files[@]}"; do
-    f_size=$(stat -c '%s' "${f}" 2> /dev/null || wc -c < "${f}")
+    f_size=$(stat -c '%s' -- "${f}" 2> /dev/null || wc -c < "${f}")
     total_bytes=$((total_bytes + f_size))
   done
   local total_fmt
@@ -161,7 +165,7 @@ compress_batch() {
   local failed=0
   for f in "${video_files[@]}"; do
     idx=$((idx + 1))
-    log_info "[${idx}/${total}] $(basename "${f}")"
+    log_info "[${idx}/${total}] $(basename -- "${f}")"
     if ! compress_video "${f}" "${max_1080p}"; then
       failed=$((failed + 1))
     fi
@@ -177,29 +181,42 @@ compress_batch() {
 main() {
   local target=""
   local max_1080p=0
+  local stop_opts=0
 
   while [[ $# -gt 0 ]]; do
-    case "$1" in
-      -h | --help)
-        usage
-        exit 0
-        ;;
-      --1080p)
-        max_1080p=1
-        ;;
-      -*)
-        log_error "unknown option: $1 (see -h)"
-        exit 1
-        ;;
-      *)
-        if [[ -z "${target}" ]]; then
-          target="$1"
-        else
-          log_error "unexpected argument: $1"
+    if ((stop_opts == 0)); then
+      case "$1" in
+        -h | --help)
+          usage
+          exit 0
+          ;;
+        --1080p)
+          max_1080p=1
+          ;;
+        --)
+          stop_opts=1
+          ;;
+        -*)
+          log_error "unknown option: $1 (see -h)"
           exit 1
-        fi
-        ;;
-    esac
+          ;;
+        *)
+          if [[ -z "${target}" ]]; then
+            target="$1"
+          else
+            log_error "unexpected argument: $1"
+            exit 1
+          fi
+          ;;
+      esac
+    else
+      if [[ -z "${target}" ]]; then
+        target="$1"
+      else
+        log_error "unexpected argument: $1"
+        exit 1
+      fi
+    fi
     shift
   done
 

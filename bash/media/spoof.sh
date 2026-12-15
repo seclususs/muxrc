@@ -12,9 +12,10 @@ check_dependencies() {
 }
 
 usage() {
-  echo "usage: media spoof [preset_json_file] <target>"
-  echo "strip existing metadata and inject decoy exif"
-  echo "in place. omitting preset selects a random template."
+  echo "usage: media spoof [preset] <target>"
+  echo ""
+  echo "strip metadata and inject decoy exif."
+  echo "omitting preset picks a random template."
 }
 
 resolve_preset() {

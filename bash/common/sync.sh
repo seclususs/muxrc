@@ -37,7 +37,7 @@ sync_plugins() {
   for item in "${plugins_dir}"/*; do
     if [[ -d "${item}/.git" ]]; then
       local base_name
-      base_name="$(basename "${item}")"
+      base_name="$(basename -- "${item}")"
       if [[ -z "${official_plugins[${base_name}]:-}" ]]; then
         custom_plugins+=("${base_name}")
       fi

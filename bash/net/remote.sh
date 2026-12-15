@@ -586,7 +586,7 @@ record_history_entry() {
   total_lines=$(wc -l < "${log_file}" 2> /dev/null || echo 0)
   if ((total_lines > max_lines)); then
     local tmp_log
-    tmp_log=$(make_temp_file "$(basename "${log_file}")" "$(dirname "${log_file}")")
+    tmp_log=$(make_temp_file "$(basename -- "${log_file}")" "$(dirname -- "${log_file}")")
     if tail -n "${max_lines}" "${log_file}" > "${tmp_log}" 2> /dev/null && mv -f "${tmp_log}" "${log_file}" 2> /dev/null; then
       :
     else

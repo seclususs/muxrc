@@ -30,9 +30,9 @@ validate_target() {
 }
 
 usage() {
-  echo "usage: media sync <file_or_directory>"
-  echo "sync file modification timestamps with internal"
-  echo "exif creation dates (QuickTime UTC compatible)."
+  echo "usage: media sync <target>"
+  echo ""
+  echo "sync file dates with internal exif dates."
 }
 
 sync_metadata_dates() {

@@ -136,19 +136,17 @@ _muxrc_panic() {
 ############
 _muxrc_help() {
   cat << 'EOF'
-muxrc: termux environment manager
-
 usage: muxrc <command> [args]
 
 commands:
-  sync                    update dotfiles & plugins
-  panic [flags]           emergency one-shot secure burn
+  sync                    update
+  panic [flags]           emergency
 
 tools:
-  net <command>           network tools & tor (-h)
-  media <command>         media processing & exif (-h)
+  net <command>           network tools    (-h)
+  media <command>         media processing (-h)
 
-run 'muxrc <command> -h' or '<prefix> -h' for details
+run 'muxrc <cmd> -h' or '<prefix> -h' for details
 EOF
 }
 

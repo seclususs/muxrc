@@ -8,8 +8,13 @@ set -euo pipefail
 source "$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")/../../sh/init.sh"
 
 usage() {
-  echo "usage: muxrc panic [-f|--force] [-n|--dry-run]"
-  echo "emergency one-shot secure wipe of credentials, history, and outputs."
+  echo "usage: muxrc panic [options]"
+  echo ""
+  echo "wipe credentials, history, and state."
+  echo ""
+  echo "options:"
+  echo "  -f, --force        skip confirmation prompt"
+  echo "  -n, --dry-run      preview targets only"
 }
 
 get_targets() {

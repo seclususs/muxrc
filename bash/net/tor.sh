@@ -88,7 +88,7 @@ start_tor() {
 
   mkdir -p "${tor_data}"
   chmod 700 "${tor_data}"
-  rm -f "${pid_file}"
+  rm -f "${pid_file}" "${opsec_dir}/tor.log"
 
   ensure_proxychains_config "${opsec_dir}"
 
@@ -100,7 +100,7 @@ PublishServerDescriptor 0
 SafeLogging 1
 WarnUnsafeSocks 1
 TestSocks 1
-Log notice file /dev/null
+Log notice file ${opsec_dir}/tor.log
 DataDirectory ${tor_data}
 PidFile ${pid_file}
 EOF
@@ -110,7 +110,8 @@ EOF
     return 1
   fi
 
-  tor -f "${torrc}" > "${opsec_dir}/tor.log" 2>&1 &
+  tor -f "${torrc}" >> "${opsec_dir}/tor.log" 2>&1 &
+  local bg_pid=$!
 
   trap 'cleanup_spinner' EXIT
   trap 'exit 130' INT
@@ -120,16 +121,37 @@ EOF
   for ((i = 0; i < 50; i++)); do
     tpid=$(get_tor_pid "${pid_file}" || true)
     if [[ -n "${tpid}" ]]; then
-      stop_spinner "success" "tor started (pid: ${tpid})"
-      trap - EXIT INT TERM
-      return 0
+      break
+    fi
+    if ! kill -0 "${bg_pid}" 2> /dev/null; then
+      break
     fi
     sleep 0.1
   done
 
-  stop_spinner "error" "failed to spawn tor"
+  if [[ -z "${tpid}" ]]; then
+    stop_spinner "error" "failed to spawn tor"
+    trap - EXIT INT TERM
+    return 1
+  fi
+
+  for ((i = 0; i < 150; i++)); do
+    if ! kill -0 "${tpid}" 2> /dev/null; then
+      stop_spinner "error" "tor exited during bootstrap"
+      trap - EXIT INT TERM
+      return 1
+    fi
+    if [[ -f "${opsec_dir}/tor.log" ]] && grep -q 'Bootstrapped 100%' "${opsec_dir}/tor.log" 2> /dev/null; then
+      stop_spinner "success" "tor started (pid: ${tpid})"
+      trap - EXIT INT TERM
+      return 0
+    fi
+    sleep 0.2
+  done
+
+  stop_spinner "warn" "tor still bootstrapping"
   trap - EXIT INT TERM
-  return 1
+  return 0
 }
 
 terminate_tor_process() {

@@ -25,6 +25,7 @@ usage() {
   echo "  -f, --full         all 65535 tcp ports (-p-)"
   echo "  -p, --ports <p>    custom ports (e.g. 22,80)"
   echo "  -s, --scripts      default nse scripts (-sC)"
+  echo "  -Pn, --pn          skip host discovery (-Pn)"
   echo "  --tor              route via tor (-sT -Pn)"
 }
 
@@ -72,16 +73,16 @@ execute_scan() {
   local scripts_mode="${3}"
   local tor_mode="${4}"
   local ports_spec="${5}"
+  local pn_mode="${6:-0}"
 
   local -a nmap_args=("--noninteractive")
   if [[ "${target}" == *:* ]]; then
     nmap_args+=("-6")
   fi
 
-  if ((tor_mode == 1)); then
-    nmap_args+=("-sT" "-Pn")
-  else
-    nmap_args+=("-sT")
+  nmap_args+=("-sT")
+  if ((tor_mode == 1 || pn_mode == 1)); then
+    nmap_args+=("-Pn")
   fi
 
   nmap_args+=("-sV")
@@ -132,6 +133,7 @@ main() {
   local full_mode=0
   local scripts_mode=0
   local tor_mode=0
+  local pn_mode=0
   local ports_spec=""
   local target=""
   local stop_opts=0
@@ -148,6 +150,9 @@ main() {
           ;;
         -s | --scripts)
           scripts_mode=1
+          ;;
+        -Pn | --pn)
+          pn_mode=1
           ;;
         --tor)
           tor_mode=1
@@ -207,7 +212,7 @@ main() {
   validate_target "${target}" || exit 1
   check_dependencies "${tor_mode}" || exit 1
   require_non_root || exit 1
-  execute_scan "${target}" "${full_mode}" "${scripts_mode}" "${tor_mode}" "${ports_spec}"
+  execute_scan "${target}" "${full_mode}" "${scripts_mode}" "${tor_mode}" "${ports_spec}" "${pn_mode}"
 }
 
 main "$@"
