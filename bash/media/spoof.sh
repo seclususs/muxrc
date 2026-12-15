@@ -11,65 +11,81 @@ check_dependencies() {
   require_cmd exiftool jq find
 }
 
+get_preset_dirs() {
+  local user_presets="${XDG_CONFIG_HOME:-${HOME}/.config}/muxrc/presets"
+  # shellcheck disable=SC2154
+  local repo_presets="${MUXRC_DIR}/assets/presets"
+  printf '%s\n%s\n' "${user_presets}" "${repo_presets}"
+}
+
+list_preset_files() {
+  local -A seen=()
+  local dir="" p="" bname=""
+
+  while IFS= read -r dir; do
+    [[ -d "${dir}" ]] || continue
+    for p in "${dir}"/*.json; do
+      if [[ -f "${p}" ]]; then
+        bname="$(basename -- "${p}")"
+        if [[ -z "${seen[${bname}]:-}" ]]; then
+          seen["${bname}"]=1
+          printf '%s\n' "${p}"
+        fi
+      fi
+    done
+  done < <(get_preset_dirs)
+}
+
 usage() {
   echo "usage: media spoof [preset] <target>"
   echo ""
   echo "strip metadata and inject decoy exif."
   echo "omitting preset picks a random template."
+  echo ""
+  echo "presets:"
+
+  local -a names=()
+  local p=""
+  while IFS= read -r p; do
+    [[ -n "${p}" ]] && names+=("$(basename -- "${p%.json}")")
+  done < <(list_preset_files)
+
+  if [[ ${#names[@]} -eq 0 ]]; then
+    echo "  (none)"
+    return 0
+  fi
+
+  printf '  %s\n' "${names[@]}" | LC_ALL=C sort
 }
 
 resolve_preset() {
   local preset_input="${1:-}"
-  # shellcheck disable=SC2154
-  local repo_presets="${MUXRC_DIR}/assets/presets"
-  local user_presets="${XDG_CONFIG_HOME:-${HOME}/.config}/muxrc/presets"
   local clean_name="${preset_input%.json}"
+  local dir=""
 
   if [[ -f "${preset_input}" ]]; then
     printf "%s\n" "${preset_input}"
     return 0
-  elif [[ -f "${user_presets}/${clean_name}.json" ]]; then
-    printf "%s\n" "${user_presets}/${clean_name}.json"
-    return 0
-  elif [[ -f "${repo_presets}/${clean_name}.json" ]]; then
-    printf "%s\n" "${repo_presets}/${clean_name}.json"
-    return 0
   fi
+
+  while IFS= read -r dir; do
+    if [[ -f "${dir}/${clean_name}.json" ]]; then
+      printf "%s\n" "${dir}/${clean_name}.json"
+      return 0
+    fi
+  done < <(get_preset_dirs)
 
   log_error "preset not found: ${preset_input}"
   return 1
 }
 
 select_random_preset() {
-  # shellcheck disable=SC2154
-  local repo_presets="${MUXRC_DIR}/assets/presets"
-  local user_presets="${XDG_CONFIG_HOME:-${HOME}/.config}/muxrc/presets"
-  local -A seen=()
   local -a candidates=()
-  local p
-  local bname
+  local p=""
 
-  if [[ -d "${user_presets}" ]]; then
-    for p in "${user_presets}"/*.json; do
-      if [[ -f "${p}" ]]; then
-        bname="$(basename -- "${p}")"
-        seen["${bname}"]=1
-        candidates+=("${p}")
-      fi
-    done
-  fi
-
-  if [[ -d "${repo_presets}" ]]; then
-    for p in "${repo_presets}"/*.json; do
-      if [[ -f "${p}" ]]; then
-        bname="$(basename -- "${p}")"
-        if [[ -z "${seen[${bname}]:-}" ]]; then
-          seen["${bname}"]=1
-          candidates+=("${p}")
-        fi
-      fi
-    done
-  fi
+  while IFS= read -r p; do
+    [[ -n "${p}" ]] && candidates+=("${p}")
+  done < <(list_preset_files)
 
   if [[ ${#candidates[@]} -eq 0 ]]; then
     log_error "no presets found"
