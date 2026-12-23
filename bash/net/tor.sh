@@ -164,7 +164,9 @@ apply_route_rules() {
   fi
 
   if ((failed == 0)); then
+    # REDIRECT in nat OUTPUT keeps pre-NAT oif in filter OUTPUT
     "${ipt}" -w 5 -t filter -A "${TOR_OUT_CHAIN}" -o lo -j ACCEPT 2> /dev/null \
+      && "${ipt}" -w 5 -t filter -A "${TOR_OUT_CHAIN}" -d 127.0.0.0/8 -j ACCEPT 2> /dev/null \
       && "${ipt}" -w 5 -t filter -A "${TOR_OUT_CHAIN}" -m owner --gid-owner "${TOR_ROUTE_GID}" -j ACCEPT 2> /dev/null \
       && "${ipt}" -w 5 -t filter -A "${TOR_OUT_CHAIN}" -p udp --dport 53 -j DROP 2> /dev/null \
       && "${ipt}" -w 5 -t filter -A "${TOR_OUT_CHAIN}" -p tcp --dport 53 -j DROP 2> /dev/null \
@@ -881,19 +883,16 @@ main() {
   check_dependencies || exit 1
   require_non_root || exit 1
 
+  if [[ "${action}" == "start" || "${action}" == "stop" ]] && [[ -f "${opsec_dir}/route.state" ]]; then
+    log_error "tor route active"
+    exit 1
+  fi
+
   case "${action}" in
     start)
-      if [[ -f "${opsec_dir}/route.state" ]]; then
-        log_error "tor route active; run route off"
-        exit 1
-      fi
       start_tor "${opsec_dir}" "${torrc}" "${tor_data}" "${pid_file}" || exit 1
       ;;
     stop)
-      if [[ -f "${opsec_dir}/route.state" ]]; then
-        log_error "tor route active; run route off"
-        exit 1
-      fi
       stop_tor "${opsec_dir}" "${torrc}" "${tor_data}" "${pid_file}"
       ;;
     run)

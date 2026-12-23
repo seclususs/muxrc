@@ -160,7 +160,7 @@ stop_background_monitors() {
 
   stop_pid_file "${state_dir}/muxrc/sshd_monitor.pid" 1 TERM
   if [[ -f "${cache_dir}/muxrc/run/route.state" ]]; then
-    log_warn "tor route active; run route off"
+    log_warn "tor route still active"
   fi
   stop_pid_file "${cache_dir}/muxrc/run/tor.pid" 0 INT
 }
