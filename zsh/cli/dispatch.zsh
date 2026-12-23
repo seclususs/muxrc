@@ -90,6 +90,7 @@ commands:
   sync <tgt>           sync file & exif dates
   dirdate <dir>        set exif from folder
   compress [opt] <tgt> compress video to hevc
+  frame [opts] <tgt>   extract best video frame
 
 run 'media <command> -h' for subcommand details
 EOF
@@ -122,6 +123,10 @@ media() {
     compress)
       shift
       bash "${MUXRC_DIR}/bash/media/compress.sh" "$@"
+      ;;
+    frame)
+      shift
+      bash "${MUXRC_DIR}/bash/media/frame.sh" "$@"
       ;;
     dispatch | volume | play | monitor)
       if [[ -x /system/bin/media ]]; then
