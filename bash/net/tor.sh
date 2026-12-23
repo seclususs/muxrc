@@ -465,7 +465,7 @@ run_tor_command() {
 
   require_cmd proxychains4 || return 1
 
-  if ! get_tor_pid "${pid_file}" > /dev/null; then
+  if ! get_tor_pid "${pid_file}" > /dev/null && ! is_tor_route_running "${opsec_dir}"; then
     start_tor "${opsec_dir}" "${torrc}" "${tor_data}" "${pid_file}" || return 1
   fi
 
@@ -483,7 +483,7 @@ check_tor_connection() {
 
   require_cmd curl jq || return 1
 
-  if ! get_tor_pid "${pid_file}" > /dev/null; then
+  if ! get_tor_pid "${pid_file}" > /dev/null && ! is_tor_route_running "${opsec_dir}"; then
     log_warn "tor not running"
     return 1
   fi
@@ -883,6 +883,10 @@ main() {
 
   case "${action}" in
     start)
+      if [[ -f "${opsec_dir}/route.state" ]]; then
+        log_error "tor route active; run route off"
+        exit 1
+      fi
       start_tor "${opsec_dir}" "${torrc}" "${tor_data}" "${pid_file}" || exit 1
       ;;
     stop)

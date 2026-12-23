@@ -49,11 +49,32 @@ restore_home_owner() {
   done
 }
 
+is_tor_port_open() {
+  local port="${1:-9050}"
+  if (exec 3<> "/dev/tcp/127.0.0.1/${port}") 2> /dev/null; then
+    return 0
+  fi
+  if command -v ss > /dev/null 2>&1; then
+    ss -H -lnt "sport = :${port}" 2> /dev/null | grep -q . && return 0
+  fi
+  return 1
+}
+
+is_tor_route_running() {
+  local opsec_dir="${1:-${XDG_CACHE_HOME:-${HOME}/.cache}/muxrc/run}"
+  [[ -f "${opsec_dir}/route.state" ]] || return 1
+  is_tor_port_open 9050 || is_tor_port_open 9040
+}
+
 ensure_tor_ready() {
   local opsec_dir="${XDG_CACHE_HOME:-${HOME}/.cache}/muxrc/run"
   local pid_file="${opsec_dir}/tor.pid"
   local tor_script="${MUXRC_DIR}/bash/net/tor.sh"
   local tpid=""
+
+  if is_tor_route_running "${opsec_dir}"; then
+    return 0
+  fi
 
   if [[ -f "${pid_file}" ]]; then
     tpid=$(tr -d ' \n' < "${pid_file}" 2> /dev/null || true)
