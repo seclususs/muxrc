@@ -159,6 +159,9 @@ stop_background_monitors() {
   local cache_dir="${XDG_CACHE_HOME:-${HOME}/.cache}"
 
   stop_pid_file "${state_dir}/muxrc/sshd_monitor.pid" 1 TERM
+  if [[ -f "${cache_dir}/muxrc/run/route.state" ]]; then
+    log_warn "tor route active; run route off"
+  fi
   stop_pid_file "${cache_dir}/muxrc/run/tor.pid" 0 INT
 }
 

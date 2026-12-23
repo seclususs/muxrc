@@ -6,6 +6,21 @@ typeset -g MUXRC_DIR="${MUXRC_DIR:-${ZSH_CONFIG_DIR:+${ZSH_CONFIG_DIR:h}}}"
 typeset -g MUXRC_DIR="${MUXRC_DIR:-$HOME/muxrc}"
 source "${MUXRC_DIR}/sh/init.sh"
 
+_run_as_root() {
+  if [[ "$EUID" -eq 0 ]]; then
+    bash "$@"
+  elif (( $+functions[sudo] )) || whence sudo > /dev/null 2>&1; then
+    sudo bash "$@"
+  else
+    log_error "root required"
+    return 1
+  fi
+}
+
+_has_help_flag() {
+  (( $@[(Ie)-h] || $@[(Ie)--help] ))
+}
+
 ###############
 # Network Tools
 ###############
@@ -41,7 +56,11 @@ net() {
       ;;
     tor)
       shift
-      bash "${MUXRC_DIR}/bash/net/tor.sh" "$@"
+      if [[ "${1:-}" == "route" ]] && ! _has_help_flag "$@"; then
+        _run_as_root "${MUXRC_DIR}/bash/net/tor.sh" "$@"
+      else
+        bash "${MUXRC_DIR}/bash/net/tor.sh" "$@"
+      fi
       ;;
     remote)
       shift

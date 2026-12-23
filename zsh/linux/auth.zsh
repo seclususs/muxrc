@@ -55,10 +55,10 @@ _auth_read_secret() {
   {
     trap '[[ -n "$orig_tty" ]] && stty "$orig_tty" 2>/dev/null || stty sane 2>/dev/null; return 130' INT TERM
     if [[ -n "$_prompt" ]]; then
-      read -rs "${_target_var}?$_prompt"
-    else
-      read -rs "${_target_var}"
+      print -rn -u2 -- "$_prompt"
     fi
+    stty -echo 2> /dev/null
+    IFS= read -r "$_target_var"
     _rc=$?
   } always {
     trap - INT TERM
