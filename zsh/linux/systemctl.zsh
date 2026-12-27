@@ -21,7 +21,7 @@ systemctl() {
       if [[ -d "$svdir/$service" ]]; then
         rm -f "$svdir/$service/down"
         command sv up "$service" > /dev/null 2>&1 || true
-        echo "Created symlink /\"etc\"/systemd/system/multi-user.target.wants/${service}.service → /\"lib\"/systemd/system/${service}.service."
+        echo "Created symlink /"etc"/systemd/system/multi-user.target.wants/${service}.service → /"lib"/systemd/system/${service}.service."
       else
         echo "Failed to enable unit: Unit file ${service}.service does not exist."
         return 1
@@ -31,7 +31,7 @@ systemctl() {
       if [[ -d "$svdir/$service" ]]; then
         touch "$svdir/$service/down"
         command sv down "$service" > /dev/null 2>&1 || true
-        echo "Removed /\"etc\"/systemd/system/multi-user.target.wants/${service}.service."
+        echo "Removed /"etc"/systemd/system/multi-user.target.wants/${service}.service."
       else
         echo "Unit ${service}.service is not enabled."
         return 1

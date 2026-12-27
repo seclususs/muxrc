@@ -93,8 +93,12 @@ _ip_format_ifconfig() {
 }
 
 ip() {
-  local tmp_err
-  tmp_err=$(mktemp "${TMPDIR:-/data/data/com.termux/files/usr/tmp}/ip.err.XXXXXX" 2> /dev/null || mktemp)
+  local tmp_err=""
+  tmp_err=$(mktemp "${TMPDIR:-/data/data/com.termux/files/usr/tmp}/ip.err.XXXXXX" 2> /dev/null || mktemp 2> /dev/null)
+  if [[ -z "$tmp_err" || ! -f "$tmp_err" ]]; then
+    command ip "$@"
+    return $?
+  fi
 
   if command ip "$@" 2> "$tmp_err"; then
     rm -f "$tmp_err" 2> /dev/null

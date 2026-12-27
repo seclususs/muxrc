@@ -37,45 +37,60 @@ _muxrc_sync() {
   local upstream_branch
   upstream_branch=$(git -C "$muxrc_dir" rev-parse --abbrev-ref '@{u}' 2> /dev/null || echo "origin/main")
 
-  local sync_err
+  local sync_err=""
+  local sync_out=""
+  local sync_ok=0
+  local interrupted=0
+  local plugins_changed=0
   sync_err=$(make_temp_file "sync.err")
 
   setopt localoptions localtraps
-  trap 'cleanup_spinner; rm -f "$sync_err" 2> /dev/null' EXIT
-  trap 'cleanup_spinner; rm -f "$sync_err" 2> /dev/null; return 130' INT TERM
+  {
+    trap 'interrupted=130' INT
+    trap 'interrupted=143' TERM
 
-  start_spinner "syncing repository"
-  if git -C "$muxrc_dir" fetch -q 2> "$sync_err" && \
-     git -C "$muxrc_dir" reset --hard -q "${upstream_branch}" 2> "$sync_err"; then
-    new_head=$(git -C "$muxrc_dir" rev-parse HEAD 2> /dev/null)
-    if [[ "$old_head" == "$new_head" ]]; then
-      stop_spinner "success" "repository up to date"
-    else
-      stop_spinner "success" "repository updated"
+    start_spinner "syncing repository"
+    if git -C "$muxrc_dir" fetch -q 2> "$sync_err" && (( ! interrupted )) && \
+       git -C "$muxrc_dir" reset --hard -q "${upstream_branch}" 2> "$sync_err" && (( ! interrupted )); then
+      new_head=$(git -C "$muxrc_dir" rev-parse HEAD 2> /dev/null)
+      if [[ "$old_head" == "$new_head" ]]; then
+        stop_spinner "success" "repository up to date"
+      else
+        stop_spinner "success" "repository updated"
+      fi
+      sync_ok=1
+    elif (( ! interrupted )); then
+      stop_spinner "error" "failed to sync repository"
+      if [[ -s "$sync_err" ]]; then
+        local err_line
+        while IFS= read -r err_line; do
+          [[ -n "$err_line" ]] && print -u2 "$err_line"
+        done < "$sync_err"
+      fi
     fi
-    rm -f "$sync_err" 2> /dev/null
-  else
-    stop_spinner "error" "failed to sync repository"
-    if [[ -s "$sync_err" ]]; then
-      local err_line
-      while IFS= read -r err_line; do
-        [[ -n "$err_line" ]] && print -u2 "$err_line"
-      done < "$sync_err"
+
+    if (( ! interrupted && sync_ok )) && [[ -f "$muxrc_dir/bash/common/sync.sh" ]]; then
+      sync_out=$(make_temp_file "sync.out")
+      bash "$muxrc_dir/bash/common/sync.sh" "$plugins_dir" 2>&1 | tee "$sync_out"
+      if (( ! interrupted )) && { grep -q "updated " "$sync_out" 2> /dev/null || grep -q "cloned " "$sync_out" 2> /dev/null; }; then
+        plugins_changed=1
+        local -a _dumps=("${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"*(N))
+        (( ${#_dumps[@]} > 0 )) && rm -f -- "${_dumps[@]}" 2> /dev/null || true
+      fi
     fi
-    rm -f "$sync_err" 2> /dev/null
-    return 1
+  } always {
+    trap - INT TERM
+    cleanup_spinner
+    [[ -n "$sync_err" ]] && rm -f -- "$sync_err" 2> /dev/null
+    [[ -n "$sync_out" ]] && rm -f -- "$sync_out" 2> /dev/null
+  }
+
+  if (( interrupted )); then
+    return "$interrupted"
   fi
 
-  local plugins_changed=0
-  if [[ -f "$muxrc_dir/bash/common/sync.sh" ]]; then
-    local sync_out
-    sync_out=$(make_temp_file "sync.out")
-    bash "$muxrc_dir/bash/common/sync.sh" "$plugins_dir" 2>&1 | tee "$sync_out"
-    if grep -q "updated " "$sync_out" 2> /dev/null || grep -q "cloned " "$sync_out" 2> /dev/null; then
-      plugins_changed=1
-      rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"* 2> /dev/null || true
-    fi
-    rm -f "$sync_out" 2> /dev/null
+  if (( ! sync_ok )); then
+    return 1
   fi
 
   if [[ "$old_head" == "$new_head" && $plugins_changed -eq 0 ]]; then

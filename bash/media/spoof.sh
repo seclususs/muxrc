@@ -116,8 +116,13 @@ execute_spoof() {
       return 1
     fi
 
+    local find_target="${target_path}"
+    [[ "${find_target}" == -* ]] && find_target="./${find_target}"
     local file_count=0
-    file_count=$(find "${target_path}" -maxdepth 1 -type f 2> /dev/null | wc -l || echo 0)
+    if ! file_count=$(find "${find_target}" -maxdepth 1 -type f -print0 2> /dev/null | tr -dc '\0' | wc -c); then
+      log_error "failed to list files"
+      return 1
+    fi
 
     if [[ "${file_count}" -eq 0 ]]; then
       log_info "no files found in '${target_path}'"

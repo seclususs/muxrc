@@ -3,7 +3,7 @@
 #########################
 
 passwd() {
-  setopt localoptions nomonitor
+  setopt localoptions localtraps nomonitor
   zmodload zsh/datetime 2> /dev/null
 
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -109,7 +109,12 @@ passwd() {
   local shadow_dir="${shadow_file:h}"
   mkdir -p "$shadow_dir" 2> /dev/null
   local tmp_file=""
-  tmp_file=$(mktemp "$shadow_dir/shadow.XXXXXX" 2> /dev/null || mktemp "${TMPDIR:-/tmp}/shadow.XXXXXX" 2> /dev/null)
+  tmp_file=$(mktemp "$shadow_dir/shadow.XXXXXX" 2> /dev/null)
+
+  if [[ -z "$tmp_file" || ! -f "$tmp_file" ]]; then
+    print -u2 "passwd: Authentication token manipulation error"
+    return 1
+  fi
 
   local cur_epoch=${EPOCHSECONDS:-0}
   if (( cur_epoch == 0 )); then
@@ -118,27 +123,50 @@ passwd() {
   local days_since_epoch=$(( cur_epoch / 86400 ))
   local shadow_entry="$target_user:$new_hash:$days_since_epoch:0:99999:7:::"
 
-  if [[ -f "$shadow_file" ]]; then
-    local updated=0
-    local line=""
-    while IFS= read -r line || [[ -n "$line" ]]; do
-      local u="${line%%:*}"
-      if [[ "$u" == "$target_user" ]]; then
-        print -r -- "$shadow_entry" >> "$tmp_file"
-        updated=1
-      elif [[ -n "$line" ]]; then
-        print -r -- "$line" >> "$tmp_file"
+  local write_ok=1
+  local moved=0
+  local interrupted=0
+  {
+    trap 'interrupted=130' INT
+    trap 'interrupted=143' TERM
+
+    if [[ -f "$shadow_file" ]]; then
+      local updated=0
+      local line=""
+      while (( ! interrupted )) && { IFS= read -r line || [[ -n "$line" ]]; }; do
+        local u="${line%%:*}"
+        if [[ "$u" == "$target_user" ]]; then
+          print -r -- "$shadow_entry" >> "$tmp_file" || { write_ok=0; break; }
+          updated=1
+        elif [[ -n "$line" ]]; then
+          print -r -- "$line" >> "$tmp_file" || { write_ok=0; break; }
+        fi
+      done < "$shadow_file"
+      if (( ! interrupted && write_ok && updated == 0 )); then
+        print -r -- "$shadow_entry" >> "$tmp_file" || write_ok=0
       fi
-    done < "$shadow_file"
-    if (( updated == 0 )); then
-      print -r -- "$shadow_entry" >> "$tmp_file"
+    else
+      print -r -- "$shadow_entry" > "$tmp_file" || write_ok=0
     fi
-  else
-    print -r -- "$shadow_entry" > "$tmp_file"
+
+    if (( ! interrupted && write_ok )) && chmod 600 "$tmp_file" && (( ! interrupted )) && mv -f "$tmp_file" "$shadow_file"; then
+      moved=1
+    fi
+  } always {
+    trap - INT TERM
+    if (( ! moved )) && [[ -n "$tmp_file" ]]; then
+      rm -f "$tmp_file" 2> /dev/null
+    fi
+  }
+
+  if (( ! moved && interrupted )); then
+    return "$interrupted"
   fi
 
-  chmod 600 "$tmp_file"
-  mv -f "$tmp_file" "$shadow_file"
+  if (( ! moved )); then
+    print -u2 "passwd: Authentication token manipulation error"
+    return 1
+  fi
 
   local termux_passwd="${PREFIX:-/data/data/com.termux/files/usr}/bin/passwd"
   if [[ -x "$termux_passwd" ]]; then

@@ -46,24 +46,34 @@ _auth_verify_password() {
 }
 
 _auth_read_secret() {
+  setopt localoptions localtraps
   local _prompt="${1:-}"
   local _target_var="$2"
   local orig_tty
   orig_tty=$(stty -g 2> /dev/null)
 
   local _rc=0
+  local _interrupted=0
   {
-    trap '[[ -n "$orig_tty" ]] && stty "$orig_tty" 2>/dev/null || stty sane 2>/dev/null; return 130' INT TERM
+    trap '_interrupted=130' INT
+    trap '_interrupted=143' TERM
     if [[ -n "$_prompt" ]]; then
       print -rn -u2 -- "$_prompt"
     fi
     stty -echo 2> /dev/null
-    IFS= read -r "$_target_var"
-    _rc=$?
+    if (( ! _interrupted )); then
+      IFS= read -r "$_target_var"
+      _rc=$?
+    fi
   } always {
     trap - INT TERM
     [[ -n "$orig_tty" ]] && stty "$orig_tty" 2> /dev/null || stty sane 2> /dev/null
   }
+
+  if (( _interrupted )); then
+    : ${(P)_target_var::=}
+    return "$_interrupted"
+  fi
 
   return $_rc
 }

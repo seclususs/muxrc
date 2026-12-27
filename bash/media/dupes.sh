@@ -7,8 +7,17 @@ set -euo pipefail
 
 source "$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")/init.sh"
 
+CURRENT_TMP_DIR=""
+
+cleanup() {
+  cleanup_spinner
+  if [[ -n "${CURRENT_TMP_DIR:-}" && -d "${CURRENT_TMP_DIR}" ]]; then
+    rm -rf -- "${CURRENT_TMP_DIR}" 2> /dev/null || true
+  fi
+}
+
 check_dependencies() {
-  require_cmd find stat sha256sum awk sort xargs
+  require_cmd find stat sha256sum sort xargs tr wc
 }
 
 validate_target_dir() {
@@ -36,11 +45,25 @@ scan_file_sizes() {
     return 1
   fi
 
+  local find_dir="${target_dir}"
+  [[ "${find_dir}" == -* ]] && find_dir="./${find_dir}"
+
   start_spinner "scanning '${target_dir}'"
-  find "${target_dir}" -type f -size +0c -print0 | xargs -r0 stat -c '%s %n' > "${tmp_dir}/all_files.txt"
+  find "${find_dir}" -type f -size +0c -print0 | xargs -r0 stat --printf '%s\0%n\0' > "${tmp_dir}/all_files.bin"
   stop_spinner "success" "scanning complete"
 
-  awk '{size=$1; count[size]++} END {for(s in count) if(count[s]>1) print s}' "${tmp_dir}/all_files.txt" > "${tmp_dir}/dup_sizes.txt"
+  local -A size_count=()
+  local size="" file=""
+  while IFS= read -r -d '' size && IFS= read -r -d '' file; do
+    size_count["${size}"]=$((${size_count["${size}"]:-0} + 1))
+  done < "${tmp_dir}/all_files.bin"
+
+  : > "${tmp_dir}/candidates.bin"
+  while IFS= read -r -d '' size && IFS= read -r -d '' file; do
+    if ((${size_count["${size}"]:-0} > 1)); then
+      printf '%s\0' "${file}" >> "${tmp_dir}/candidates.bin"
+    fi
+  done < "${tmp_dir}/all_files.bin"
 }
 
 hash_potential_duplicates() {
@@ -51,23 +74,36 @@ hash_potential_duplicates() {
   fi
 
   local -a candidates=()
-  mapfile -t candidates < <(awk 'NR==FNR {dup[$1]; next} $1 in dup { print substr($0, length($1)+2) }' "${tmp_dir}/dup_sizes.txt" "${tmp_dir}/all_files.txt")
+  mapfile -d '' candidates < "${tmp_dir}/candidates.bin"
 
   local total=${#candidates[@]}
   local idx=0
   local file
 
-  : > "${tmp_dir}/hashed.txt"
+  : > "${tmp_dir}/hashed.bin"
 
   for file in "${candidates[@]}"; do
     idx=$((idx + 1))
     log_progress "${idx}" "${total}" "hashing dupes"
-    sha256sum -- "${file}" >> "${tmp_dir}/hashed.txt"
+    sha256sum -z -- "${file}" >> "${tmp_dir}/hashed.bin"
   done
 
   clear_progress
 
-  awk '{hash=$1; sub(/^\\/, "", hash); count[hash]++} END {for(h in count) if(count[h]>1) print h}' "${tmp_dir}/hashed.txt" > "${tmp_dir}/dup_hashes.txt"
+  local -A hash_count=()
+  local entry="" hash=""
+  while IFS= read -r -d '' entry; do
+    hash="${entry:0:64}"
+    hash_count["${hash}"]=$((${hash_count["${hash}"]:-0} + 1))
+  done < "${tmp_dir}/hashed.bin"
+
+  : > "${tmp_dir}/dup_files.bin"
+  while IFS= read -r -d '' entry; do
+    hash="${entry:0:64}"
+    if ((${hash_count["${hash}"]:-0} > 1)); then
+      printf '%s\0' "${entry}" >> "${tmp_dir}/dup_files.bin"
+    fi
+  done < "${tmp_dir}/hashed.bin"
 }
 
 display_duplicates_and_collect_deletions() {
@@ -79,36 +115,31 @@ display_duplicates_and_collect_deletions() {
 
   local total_dupe_sets=0
   local current_hash=""
-  local hash
-  local file
-  local line
+  local hash=""
+  local file=""
+  local display_file=""
+  local entry=""
 
-  : > "${tmp_dir}/to_delete.txt"
+  : > "${tmp_dir}/to_delete.bin"
   log_warn "duplicates:"
 
-  awk 'NR==FNR { dup[$1]; next } { h=$1; sub(/^\\/, "", h) } h in dup { print h "\t" $0 }' "${tmp_dir}/dup_hashes.txt" "${tmp_dir}/hashed.txt" \
-    | sort -k1,1 | awk '{ sub(/^[^\t]+\t/, ""); print }' > "${tmp_dir}/dup_files.txt"
+  LC_ALL=C sort -z -k1,1 "${tmp_dir}/dup_files.bin" > "${tmp_dir}/dup_sorted.bin"
 
-  while IFS= read -r line; do
-    if [[ "${line}" == \\* ]]; then
-      hash="${line:1:64}"
-      file="${line:67}"
-      file="${file//\\\\/\\}"
-    else
-      hash="${line:0:64}"
-      file="${line:66}"
-    fi
+  while IFS= read -r -d '' entry; do
+    hash="${entry:0:64}"
+    file="${entry:66}"
+    display_file="${file//$'\n'/\\n}"
 
     if [[ "${hash}" != "${current_hash}" ]]; then
       current_hash="${hash}"
       total_dupe_sets=$((total_dupe_sets + 1))
       log_info "[grp ${total_dupe_sets}] ${hash:0:8}"
-      log_success "keep: ${file}"
+      log_success "keep: ${display_file}"
     else
-      log_warn "del : ${file}"
-      printf '%s\n' "${file}" >> "${tmp_dir}/to_delete.txt"
+      log_warn "del : ${display_file}"
+      printf '%s\0' "${file}" >> "${tmp_dir}/to_delete.bin"
     fi
-  done < "${tmp_dir}/dup_files.txt"
+  done < "${tmp_dir}/dup_sorted.bin"
 }
 
 confirm_and_delete() {
@@ -120,14 +151,14 @@ confirm_and_delete() {
 
   local total_to_delete
 
-  total_to_delete=$(wc -l < "${delete_list}")
+  total_to_delete=$(tr -dc '\0' < "${delete_list}" | wc -c)
   if [[ "${total_to_delete}" -eq 0 ]]; then
     return 0
   fi
 
   if prompt_confirm "delete ${total_to_delete} files?" "N"; then
     start_spinner "deleting duplicates"
-    xargs -r -d '\n' rm -f -- < "${delete_list}"
+    xargs -r0 rm -f -- < "${delete_list}"
     stop_spinner "success" "deleted ${total_to_delete} files"
   else
     log_warn "aborted"
@@ -140,6 +171,10 @@ main() {
     exit 0
   fi
 
+  if [[ "${1:-}" == "--" ]]; then
+    shift
+  fi
+
   local target_dir="${1:-}"
   local tmp_dir
 
@@ -148,26 +183,28 @@ main() {
   require_non_root || exit 1
 
   tmp_dir=$(make_temp_dir "dupes")
-  trap 'rm -rf "${tmp_dir}"; cleanup_spinner' EXIT
+  CURRENT_TMP_DIR="${tmp_dir}"
+  trap cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
   scan_file_sizes "${target_dir}" "${tmp_dir}"
-  if [[ ! -s "${tmp_dir}/dup_sizes.txt" ]]; then
+  if [[ ! -s "${tmp_dir}/candidates.bin" ]]; then
     log_success "no duplicates found"
     exit 0
   fi
 
   hash_potential_duplicates "${tmp_dir}"
-  if [[ ! -s "${tmp_dir}/dup_hashes.txt" ]]; then
+  if [[ ! -s "${tmp_dir}/dup_files.bin" ]]; then
     log_success "no exact duplicates found"
     exit 0
   fi
 
   display_duplicates_and_collect_deletions "${tmp_dir}"
-  confirm_and_delete "${tmp_dir}/to_delete.txt"
+  confirm_and_delete "${tmp_dir}/to_delete.bin"
 
-  rm -rf "${tmp_dir}"
+  rm -rf -- "${tmp_dir}"
+  CURRENT_TMP_DIR=""
   trap - EXIT INT TERM
 }
 

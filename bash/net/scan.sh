@@ -7,6 +7,15 @@ set -euo pipefail
 
 source "$(dirname "$(realpath "${BASH_SOURCE[0]:-$0}")")/init.sh"
 
+CURRENT_SCAN_OUT=""
+
+cleanup() {
+  cleanup_spinner
+  if [[ -n "${CURRENT_SCAN_OUT:-}" && -f "${CURRENT_SCAN_OUT}" ]]; then
+    rm -f -- "${CURRENT_SCAN_OUT}" 2> /dev/null || true
+  fi
+}
+
 check_dependencies() {
   local tor_mode="${1:-0}"
   require_cmd nmap || return 1
@@ -102,7 +111,8 @@ execute_scan() {
 
   local scan_out=""
   scan_out=$(make_temp_file "scan")
-  trap 'cleanup_spinner; rm -f "${scan_out}" 2> /dev/null' EXIT
+  CURRENT_SCAN_OUT="${scan_out}"
+  trap cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
@@ -124,7 +134,8 @@ execute_scan() {
     cat "${scan_out}" >&2
   fi
 
-  rm -f "${scan_out}" 2> /dev/null || true
+  rm -f -- "${scan_out}" 2> /dev/null || true
+  CURRENT_SCAN_OUT=""
   trap - EXIT INT TERM
   return "${rc}"
 }

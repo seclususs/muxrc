@@ -201,9 +201,6 @@ apply_route_rules() {
         "${ip6}" -w 5 -t filter -A "${TOR_OUT6_CHAIN}" -j DROP 2> /dev/null || failed=1
       fi
     fi
-    if ((failed == 0)); then
-      "${ip6}" -w 5 -t filter -A "${TOR_OUT6_CHAIN}" -j DROP 2> /dev/null || failed=1
-    fi
   fi
 
   if ((failed == 0)); then
